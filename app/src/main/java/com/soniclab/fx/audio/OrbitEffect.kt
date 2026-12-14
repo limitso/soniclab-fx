@@ -1,6 +1,7 @@
 package com.soniclab.fx.audio
 
 import android.media.audiofx.DynamicsProcessing
+import android.media.audiofx.AudioEffect
 import android.os.Build
 import android.os.SystemClock
 import kotlin.math.*
@@ -29,13 +30,8 @@ class OrbitEffect {
             try {
                 if (Build.VERSION.SDK_INT < 28) error("Android 9 minimum")
                 val fx = effects[id] ?: run {
-                    step = "configuration PreEQ 5 bandes"
-                    val config = DynamicsProcessing.Config.Builder(
-                        DynamicsProcessing.VARIANT_FAVOR_TIME_RESOLUTION,
-                        2, true, 5, false, 0, false, 0, false
-                    ).build()
-                    step = "creation DynamicsProcessing"
-                    DynamicsProcessing(0, id, config).also { effects[id] = it }
+                    step = "creation DynamicsProcessing configuration Android par defaut"
+                    DynamicsProcessing(id).also { effects[id] = it }
                 }
                 step = "verification canaux et controle"
                 check(fx.channelCount == 2) { "Deux canaux requis" }
@@ -48,7 +44,7 @@ class OrbitEffect {
                 fx.setInputGainbyChannel(1, right.coerceAtLeast(-30f))
                 step = "verification activation"
                 check(fx.enabled) { "Activation refusée" }
-            } catch (e: Exception) { remove(id); failures[id] = "$step : $e" }
+            } catch (e: Exception) { remove(id); failures[id] = "$step : $e\n" + e.stackTrace.take(8).joinToString("\n") }
         }
     }
     private fun remove(id: Int) { effects.remove(id)?.let { fx -> runCatching { fx.enabled = false }; runCatching { fx.release() } } }
@@ -57,6 +53,8 @@ class OrbitEffect {
         append("8D / balance (expérimental) : ")
         if (effects.isEmpty()) append("aucun moteur actif")
         effects.forEach { (id, fx) -> append(runCatching { "\nSession $id : canaux=${fx.channelCount}, actif=${fx.enabled}, contrôle=${fx.hasControl()}, G=${fx.getInputGainByChannelIndex(0)} dB, D=${fx.getInputGainByChannelIndex(1)} dB" }.getOrElse { it.toString() }) }
+        append("\nEffets DSP declares : ")
+        append(runCatching { AudioEffect.queryEffects()?.filter { it.type == AudioEffect.EFFECT_TYPE_DYNAMICS_PROCESSING }?.joinToString { "${it.name} / ${it.implementor} / ${it.uuid}" }?.ifEmpty { "aucun" } ?: "aucun" }.getOrElse { it.toString() })
         failures.forEach { (id, error) -> append("\nSession $id : $error") }
     }
 }
