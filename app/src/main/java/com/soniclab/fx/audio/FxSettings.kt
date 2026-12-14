@@ -30,6 +30,9 @@ data class FxSettings(
     val motionHeight: Float = 0.6f,
     val distancePeriod: Float = 19f,
     val heightPeriod: Float = 27f,
+    val elevationTest: Int = 0,
+    val elevationProfile: Int = 0,
+    val elevationStrength: Float = 0.75f,
     val motionSmooth: Float = 0.65f,
 
 ) {
@@ -69,6 +72,9 @@ data class FxSettings(
                 motionHeight = p.getFloat("motionHeight", 0.6f),
                 distancePeriod = p.getFloat("distancePeriod", 19f),
                 heightPeriod = p.getFloat("heightPeriod", 27f),
+                elevationTest = 0,
+                elevationProfile = p.getInt("elevationProfile", 0),
+                elevationStrength = p.getFloat("elevationStrength", 0.75f),
                 motionSmooth = p.getFloat("motionSmooth", 0.65f),
 
             )
@@ -104,6 +110,8 @@ data class FxSettings(
             putFloat("motionHeight", motionHeight)
             putFloat("distancePeriod", distancePeriod)
             putFloat("heightPeriod", heightPeriod)
+            putInt("elevationProfile", elevationProfile)
+            putFloat("elevationStrength", elevationStrength)
             putFloat("motionSmooth", motionSmooth)
 
             apply()
