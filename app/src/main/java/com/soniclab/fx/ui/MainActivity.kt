@@ -64,7 +64,7 @@ fun FxScreen(viewModel: FxViewModel, activity: MainActivity) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("SonicLab FX 1.5", fontWeight = FontWeight.Bold) },
+                title = { Text("SonicLab FX 1.6.1", fontWeight = FontWeight.Bold) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
             )
         }
@@ -91,7 +91,7 @@ fun FxScreen(viewModel: FxViewModel, activity: MainActivity) {
                     }
                     Text("Rotation stéréo et indices spectraux avant/arrière expérimentaux. Casque stéréo recommandé. Pas de HRTF réelle.", fontSize = 12.sp)
                     SliderSection("Durée du cycle", settings.spatialRotation.coerceIn(4f,60f), 4f..60f, "${settings.spatialRotation.toInt()} s", "Rapide ← → Lent : durée d'un aller-retour complet.") { viewModel.updateSpatialRotation(it) }
-                    SliderSection("Amplitude", settings.spatialPanDepth.coerceIn(0.1f,1f), 0.1f..1f, "${(settings.spatialPanDepth*100).toInt()} %", "Discret ← → Prononcé : écart de volume entre les oreilles.") { viewModel.updateSpatialPanDepth(it) }
+                    SliderSection("Amplitude", settings.spatialPanDepth.coerceIn(0f,1f), 0f..1f, "${(settings.spatialPanDepth*100).toInt()} %", "Discret ← → Prononcé : écart de volume entre les oreilles.") { viewModel.updateSpatialPanDepth(it) }
                     SliderSection("Immersion", settings.orbitImmersion, 0f..1f, "${(settings.orbitImmersion*100).toInt()} %", "0 % : balance seule. 100 % : aigus atténués derrière et dans l’oreille éloignée, profondeur renforcée.") { viewModel.updateOrbitImmersion(it) }
                     Text("Trajectoire", fontWeight = FontWeight.Bold)
                     listOf("8D Classic", "Spirale", "Vague", "Immersion libre", "Variations douces", "Personnalisé").forEachIndexed { index, name ->
@@ -107,15 +107,30 @@ fun FxScreen(viewModel: FxViewModel, activity: MainActivity) {
                         SliderSection("Cycle vertical", settings.heightPeriod, 4f..90f, "${settings.heightPeriod.toInt()} s", "Durée de la montée et descente.") { viewModel.setHeightPeriod(it) }
                         SliderSection("Fluidité", settings.motionSmooth, 0f..1f, "${(settings.motionSmooth*100).toInt()} %", "Lissage des changements de distance et hauteur.") { viewModel.setMotionSmooth(it) }
                     }
+                    Text("Elevation Lab", fontWeight = FontWeight.Bold)
+                    Text("Test isolé : rotation, balance et distance neutralisées. Le test reste temporaire.", fontSize = 12.sp)
+                    listOf("Trajectoire normale", "Haut", "Centre", "Bas", "Oscillation verticale").forEachIndexed { i, name ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = settings.elevationTest == i, onClick = { viewModel.setElevationTest(i) })
+                            Text(name)
+                        }
+                    }
+                    Row {
+                        listOf("A", "B", "C", "D").forEachIndexed { i, name ->
+                            TextButton(onClick = { viewModel.setElevationProfile(i) }) { Text(if (settings.elevationProfile == i) "[$name]" else name) }
+                        }
+                    }
+                    SliderSection("Intensité verticale", settings.elevationStrength, 0f..1f, "${(settings.elevationStrength*100).toInt()} %", "Profondeur du creux spectral, sans gain positif.") { viewModel.setElevationStrength(it) }
                     val position by com.soniclab.fx.audio.OrbitEffect.position.collectAsState()
                     val angle = position.first
                     val orbitColor = MaterialTheme.colorScheme.primary
                     val trackColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
                     Text("Avant", Modifier.align(Alignment.CenterHorizontally))
-                    Canvas(Modifier.fillMaxWidth().height(130.dp)) {
+                    Canvas(Modifier.fillMaxWidth().height(190.dp)) {
                         val r = size.height * 0.25f
                         val a = angle * kotlin.math.PI / 180.0
-                        drawCircle(trackColor, r, center, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+                        drawOval(trackColor, topLeft = Offset(center.x-r, center.y-r*0.5f), size = androidx.compose.ui.geometry.Size(2*r,r), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+                        drawLine(trackColor, Offset(center.x, center.y-size.height*0.4f), Offset(center.x, center.y+size.height*0.4f))
                         drawCircle(trackColor, r * 0.33f, center)
                         val radius = r * (1f + position.second * 0.65f)
                         val point = Offset(center.x + radius * kotlin.math.sin(a).toFloat(), center.y - radius * 0.5f * kotlin.math.cos(a).toFloat() - position.third * size.height * 0.22f)
@@ -173,7 +188,7 @@ fun FxScreen(viewModel: FxViewModel, activity: MainActivity) {
             val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
             if (showDiagnostic) Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
-                    Text("Diagnostic V1.5", fontWeight = FontWeight.Bold)
+                    Text("Diagnostic V1.6.1", fontWeight = FontWeight.Bold)
                     Text(report, fontSize = 12.sp)
                     var manual by remember { mutableStateOf("") }
                     OutlinedTextField(value = manual, onValueChange = { manual = it.filter { c -> c.isDigit() }.take(9) }, label = { Text("Session manuelle (vide = auto)") })

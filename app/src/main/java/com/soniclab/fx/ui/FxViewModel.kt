@@ -83,6 +83,9 @@ class FxViewModel(application: Application) : AndroidViewModel(application) {
             surround = mode == SpatialProcessor.MODE_SURROUND,
         ))
     }
+    fun setElevationTest(v: Int) = applySettings(_settings.value.copy(elevationTest = v))
+    fun setElevationProfile(v: Int) = applySettings(_settings.value.copy(elevationProfile = v))
+    fun setElevationStrength(v: Float) = applySettings(_settings.value.copy(elevationStrength = v))
     fun setMotionMode(v: Int) = applySettings(_settings.value.copy(motionMode = v))
     fun setMotionDistance(v: Float) = applySettings(_settings.value.copy(motionDistance = v))
     fun setMotionHeight(v: Float) = applySettings(_settings.value.copy(motionHeight = v))
@@ -95,7 +98,7 @@ class FxViewModel(application: Application) : AndroidViewModel(application) {
     fun updateSpatialWidth(w: Float) = applySettings(_settings.value.copy(spatialWidth = w.coerceIn(0f, 1f)))
     fun updateSpatialRotation(r: Float) = applySettings(_settings.value.copy(spatialRotation = r.coerceIn(4f, 60f)))
     fun updateOrbitImmersion(v: Float) = applySettings(_settings.value.copy(orbitImmersion = v.coerceIn(0f,1f)))
-    fun updateSpatialPanDepth(d: Float) = applySettings(_settings.value.copy(spatialPanDepth = d.coerceIn(0.1f, 1f)))
+    fun updateSpatialPanDepth(d: Float) = applySettings(_settings.value.copy(spatialPanDepth = d.coerceIn(0f, 1f)))
 
     fun registerEffect(activity: MainActivity) {
         viewModelScope.launch {
@@ -171,6 +174,9 @@ class FxViewModel(application: Application) : AndroidViewModel(application) {
             putExtra("motionHeight", s.motionHeight)
             putExtra("distancePeriod", s.distancePeriod)
             putExtra("heightPeriod", s.heightPeriod)
+            putExtra("elevationTest", s.elevationTest)
+            putExtra("elevationProfile", s.elevationProfile)
+            putExtra("elevationStrength", s.elevationStrength)
             putExtra("motionSmooth", s.motionSmooth)
 
         }
