@@ -25,17 +25,30 @@ class OrbitEffect {
         val right = (20 * log10(sqrt((1+pan.toDouble()).coerceIn(0.0001,1.0)))).toFloat()
         for (id in wanted) {
             if (id in failures) continue
+            var step = "initialisation"
             try {
                 if (Build.VERSION.SDK_INT < 28) error("Android 9 minimum")
-                val fx = effects[id] ?: DynamicsProcessing(0, id,
-                    DynamicsProcessing.Config.Builder(DynamicsProcessing.VARIANT_FAVOR_TIME_RESOLUTION, 2, false, 0, false, 0, false, 0, false).build()).also { effects[id] = it }
+                val fx = effects[id] ?: run {
+                    step = "configuration PreEQ 5 bandes"
+                    val config = DynamicsProcessing.Config.Builder(
+                        DynamicsProcessing.VARIANT_FAVOR_TIME_RESOLUTION,
+                        2, true, 5, false, 0, false, 0, false
+                    ).build()
+                    step = "creation DynamicsProcessing"
+                    DynamicsProcessing(0, id, config).also { effects[id] = it }
+                }
+                step = "verification canaux et controle"
                 check(fx.channelCount == 2) { "Deux canaux requis" }
                 check(fx.hasControl()) { "Contrôle refusé" }
-                fx.setInputGainbyChannel(0, left)
-                fx.setInputGainbyChannel(1, right)
+                step = "activation"
                 if (!fx.enabled) fx.enabled = true
+                step = "gain gauche $left dB"
+                fx.setInputGainbyChannel(0, left.coerceAtLeast(-30f))
+                step = "gain droit $right dB"
+                fx.setInputGainbyChannel(1, right.coerceAtLeast(-30f))
+                step = "verification activation"
                 check(fx.enabled) { "Activation refusée" }
-            } catch (e: Exception) { remove(id); failures[id] = e.toString() }
+            } catch (e: Exception) { remove(id); failures[id] = "$step : $e" }
         }
     }
     private fun remove(id: Int) { effects.remove(id)?.let { fx -> runCatching { fx.enabled = false }; runCatching { fx.release() } } }
@@ -43,7 +56,7 @@ class OrbitEffect {
     fun report(): String = buildString {
         append("8D / balance (expérimental) : ")
         if (effects.isEmpty()) append("aucun moteur actif")
-        effects.forEach { (id, fx) -> append(runCatching { "\nSession $id : actif=${fx.enabled}, contrôle=${fx.hasControl()}, G=${fx.getInputGainByChannelIndex(0)} dB, D=${fx.getInputGainByChannelIndex(1)} dB" }.getOrElse { it.toString() }) }
+        effects.forEach { (id, fx) -> append(runCatching { "\nSession $id : canaux=${fx.channelCount}, actif=${fx.enabled}, contrôle=${fx.hasControl()}, G=${fx.getInputGainByChannelIndex(0)} dB, D=${fx.getInputGainByChannelIndex(1)} dB" }.getOrElse { it.toString() }) }
         failures.forEach { (id, error) -> append("\nSession $id : $error") }
     }
 }
