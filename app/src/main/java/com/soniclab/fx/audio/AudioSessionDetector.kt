@@ -4,7 +4,6 @@ package com.soniclab.fx.audio
 
 import android.media.AudioManager
 import android.media.AudioPlaybackConfiguration
-import android.media.audiofx.AudioEffect
 import android.util.Log
 
 /**
@@ -17,89 +16,136 @@ class AudioSessionDetector(private val audioManager: AudioManager) {
     private var listener: SessionListener? = null
     private val trackedSessions = mutableSetOf<Int>()
 
-    private val playbackCallback = object : AudioManager.AudioPlaybackCallback() {
-        override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>) {
-            Log.d(TAG, "onPlaybackConfigChanged: received ${configs.size} configs")
-            for (config in configs) {
-                val sessionId = getSessionId(config)
-                val contentType = config.audioAttributes.contentType
-                val usage = config.audioAttributes.usage
-                Log.d(TAG, "Config: sessionId=$sessionId, contentType=$contentType, usage=$usage")
-            }
+    private val playbackCallback =
+        object : AudioManager.AudioPlaybackCallback() {
 
-            val activeSessions = configs
-                .mapNotNull { config ->
+            override fun onPlaybackConfigChanged(
+                configs: MutableList<AudioPlaybackConfiguration>
+            ) {
+                Log.d(
+                    TAG,
+                    "onPlaybackConfigChanged: received ${configs.size} configs"
+                )
+
+                val currentIds = mutableSetOf<Int>()
+
+                for (config in configs) {
                     val sessionId = getSessionId(config)
-                    if (sessionId > 0) config.audioAttributes.contentType to sessionId else null
+                    val contentType = config.audioAttributes.contentType
+                    val usage = config.audioAttributes.usage
+
+                    Log.d(
+                        TAG,
+                        "Config: sessionId=$sessionId, contentType=$contentType, usage=$usage"
+                    )
+
+                    if (sessionId > 0) {
+                        currentIds.add(sessionId)
+                    }
                 }
 
-            // Find newly started sessions
-            val currentIds = activeSessions.map { it.second }.toSet()
-            val newSessions = currentIds - trackedSessions
-            val removedSessions = trackedSessions - currentIds
+                val newSessions = currentIds - trackedSessions
+                val removedSessions = trackedSessions - currentIds
 
-            for (id in newSessions) {
-                Log.i(TAG, "New audio session: $id")
-                listener?.onSessionStarted(id)
+                for (id in newSessions) {
+                    Log.i(TAG, "New audio session: $id")
+                    listener?.onSessionStarted(id)
+                }
+
+                for (id in removedSessions) {
+                    Log.i(TAG, "Audio session ended: $id")
+                    listener?.onSessionEnded(id)
+                }
+
+                trackedSessions.clear()
+                trackedSessions.addAll(currentIds)
             }
-            for (id in removedSessions) {
-                Log.i(TAG, "Audio session ended: $id")
-                listener?.onSessionEnded(id)
-            }
-            trackedSessions.clear()
-            trackedSessions.addAll(currentIds)
         }
-    }
 
     fun start(listener: SessionListener) {
         this.listener = listener
-        audioManager.registerAudioPlaybackCallback(playbackCallback, null)
 
-        // Check currently active sessions
+        audioManager.registerAudioPlaybackCallback(
+            playbackCallback,
+            null
+        )
+
         val current = audioManager.activePlaybackConfigurations
-        Log.i(TAG, "Initial scan: found ${current.size} active playback configurations")
+
+        Log.i(
+            TAG,
+            "Initial scan: found ${current.size} active playback configurations"
+        )
+
         for (config in current) {
             val sessionId = getSessionId(config)
             val contentType = config.audioAttributes.contentType
             val usage = config.audioAttributes.usage
-            Log.d(TAG, "Initial config: sessionId=$sessionId, contentType=$contentType, usage=$usage")
+
+            Log.d(
+                TAG,
+                "Initial config: sessionId=$sessionId, contentType=$contentType, usage=$usage"
+            )
+
             if (sessionId > 0 && !trackedSessions.contains(sessionId)) {
                 trackedSessions.add(sessionId)
-                Log.i(TAG, "Existing audio session: $sessionId")
+
+                Log.i(
+                    TAG,
+                    "Existing audio session: $sessionId"
+                )
+
                 listener.onSessionStarted(sessionId)
             }
         }
     }
 
     fun stop() {
-        audioManager.unregisterAudioPlaybackCallback(playbackCallback)
+        audioManager.unregisterAudioPlaybackCallback(
+            playbackCallback
+        )
+
         for (id in trackedSessions) {
             listener?.onSessionEnded(id)
         }
+
         trackedSessions.clear()
         listener = null
     }
 
-    fun getActiveSessions(): List<Int> = trackedSessions.toList()
+    fun getActiveSessions(): List<Int> {
+        return trackedSessions.toList()
+    }
 
-    private fun getSessionId(config: AudioPlaybackConfiguration): Int {
-        return try {
-            // Try multiple approaches for getting session ID
-            // Approach 1: getAudioSessionId() (Android 12+)
-            val method = config.javaClass.getMethod("getAudioSessionId")
-            val result = method.invoke(config) as? Int
-            if (result != null && result > 0) return result
-            
-            // Approach 2: getSessionId() (older)
-            val method2 = config.javaClass.getMethod("getSessionId")
-            val result2 = method2.invoke(config) as? Int
-            if (result2 != null && result2 > 0) return result2
-            
-            0
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed to get session ID: ${e.message}")
-            0
+    private fun getSessionId(
+        config: AudioPlaybackConfiguration
+    ): Int {
+
+        val methodNames = listOf(
+            "getAudioSessionId",
+            "getSessionId"
+        )
+
+        for (methodName in methodNames) {
+            try {
+                val method = config.javaClass.getMethod(methodName)
+                val result = method.invoke(config) as? Int
+
+                if (result != null && result > 0) {
+                    return result
+                }
+
+            } catch (e: Exception) {
+                Log.d(
+                    TAG,
+                    "$methodName unavailable: ${e.message}"
+                )
+            }
         }
+
+        Log.w(TAG, "Unable to retrieve audio session ID")
+
+        return 0
     }
 
     interface SessionListener {
