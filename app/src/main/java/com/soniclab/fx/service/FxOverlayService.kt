@@ -30,6 +30,14 @@ class FxOverlayService : Service(), AudioSessionDetector.SessionListener {
     private var detecting = false
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
     private val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val orbit = com.soniclab.fx.audio.OrbitEffect()
+    private val orbitTick = object : Runnable {
+        override fun run() {
+            if (!detecting) return
+            orbit.update(effectManager.getAttachedSessions().toSet(), currentSettings)
+            handler.postDelayed(this, 50)
+        }
+    }
     private var generation = 0
     private var scanReport = "Scan en attente"
     private var manualId: Int? = null
@@ -39,6 +47,7 @@ class FxOverlayService : Service(), AudioSessionDetector.SessionListener {
         effectManager.getAttachedSessions().filter { it !in desired }.forEach { effectManager.detachFromSession(it) }
         desired.forEach { effectManager.attachToSession(it) }
         effectManager.applySettings(currentSettings)
+        orbit.update(effectManager.getAttachedSessions().toSet(), currentSettings)
         publishDiagnostics()
     }
     private fun scan() {
@@ -89,6 +98,7 @@ class FxOverlayService : Service(), AudioSessionDetector.SessionListener {
                     spatialMode = intent.getIntExtra("spatialMode", SpatialProcessor.MODE_OFF),
                     spatial3d = intent.getBooleanExtra("spatial3d", false),
                     spatial8d = intent.getBooleanExtra("spatial8d", false),
+                    orbitReverse = intent.getBooleanExtra("orbitReverse", false),
                     surround = intent.getBooleanExtra("surround", false),
                     spatialWidth = intent.getFloatExtra("spatialWidth", 0.6f),
                     spatialRotation = intent.getFloatExtra("spatialRotation", 8f),
@@ -101,6 +111,7 @@ class FxOverlayService : Service(), AudioSessionDetector.SessionListener {
                     stopDetection()
                 }
                 effectManager.applySettings(s)
+                orbit.update(effectManager.getAttachedSessions().toSet(), currentSettings)
                 publishDiagnostics()
                 updateNotification(
                     if (s.enabled) "SonicLab FX — active (${effectManager.getAttachedSessions().size} sessions)"
@@ -135,6 +146,7 @@ class FxOverlayService : Service(), AudioSessionDetector.SessionListener {
         if (sessionDetector.getActiveSessions().isEmpty()) effectManager.attachToSession(0)
         generation++
         scan()
+        handler.post(orbitTick)
         Log.i(TAG, "Session detection started")
     }
 
@@ -142,6 +154,7 @@ class FxOverlayService : Service(), AudioSessionDetector.SessionListener {
         detecting = false
         generation++
         handler.removeCallbacksAndMessages(null)
+        orbit.clear()
         spotifyIds = emptySet()
         manualId = null
         sessionDetector.stop()
@@ -164,7 +177,7 @@ class FxOverlayService : Service(), AudioSessionDetector.SessionListener {
     private fun publishDiagnostics() {
         com.soniclab.fx.audio.Diagnostics.publishBands(effectManager.nativeBands())
         val shizuku = runCatching { rikka.shizuku.Shizuku.pingBinder() && rikka.shizuku.Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED }.getOrDefault(false)
-        com.soniclab.fx.audio.Diagnostics.publish("Surveillance : $detecting\nShizuku autorisé : $shizuku (scan privilégié expérimental)\nSessions attachées hors sortie globale : ${effectManager.getAttachedSessions().count { it > 0 }}\nMode manuel : $manualId\n$scanReport\n" + effectManager.report())
+        com.soniclab.fx.audio.Diagnostics.publish("Surveillance : $detecting\nShizuku autorisé : $shizuku (scan privilégié expérimental)\nSessions attachées hors sortie globale : ${effectManager.getAttachedSessions().count { it > 0 }}\nMode manuel : $manualId\n$scanReport\n" + effectManager.report() + "\n" + orbit.report())
     }
 
     // --- Notification ---
