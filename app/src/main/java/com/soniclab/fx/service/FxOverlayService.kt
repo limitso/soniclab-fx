@@ -109,6 +109,9 @@ class FxOverlayService : Service(), AudioSessionDetector.SessionListener {
                     motionHeight = intent.getFloatExtra("motionHeight", 0.6f),
                     distancePeriod = intent.getFloatExtra("distancePeriod", 19f),
                     heightPeriod = intent.getFloatExtra("heightPeriod", 27f),
+                    elevationTest = intent.getIntExtra("elevationTest", 0),
+                    elevationProfile = intent.getIntExtra("elevationProfile", 0),
+                    elevationStrength = intent.getFloatExtra("elevationStrength", 0.75f),
                     motionSmooth = intent.getFloatExtra("motionSmooth", 0.65f),
 
                 )
