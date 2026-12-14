@@ -108,12 +108,11 @@ class FxViewModel(application: Application) : AndroidViewModel(application) {
         _settings.value = s
         s.save(context)
         dspChain.updateSettings(s)
-        updateServiceSettings(s)
+        if (_status.value.active) updateServiceSettings(s)
     }
 
     private fun startService() {
-        val intent = Intent(context, FxOverlayService::class.java)
-        ContextCompat.startForegroundService(context, intent)
+        updateServiceSettings(_settings.value)
         _status.value = _status.value.copy(active = true)
     }
     private fun stopService() {

@@ -75,18 +75,28 @@ fun FxScreen(viewModel: FxViewModel, activity: MainActivity) {
             // Status & Toggle
             StatusCard(status, settings.enabled, viewModel, activity)
 
+            val report by com.soniclab.fx.audio.Diagnostics.report.collectAsState()
+            val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp)) {
+                    Text("Diagnostic V1.1", fontWeight = FontWeight.Bold)
+                    Text(report, fontSize = 12.sp)
+                    TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(report)) }) { Text("Copier le diagnostic") }
+                    Text("Les effets DSP personnalisés (8D, balance, normalisation) ne sont pas reliés au son externe.", fontSize = 12.sp)
+                }
+            }
             // === Preamp ===
-            SectionTitle("Preamp")
+            SectionTitle("Préampli (non relié)")
             SliderSection("Gain", settings.preampGainDb, -12f..12f,
                 "${"%.1f".format(settings.preampGainDb)} dB") { viewModel.updatePreamp(it) }
 
             // === Balance ===
-            SectionTitle("Balance")
+            SectionTitle("Balance (non reliée)")
             SliderSection("L ← → R", settings.balance, -1f..1f,
                 balanceLabel(settings.balance)) { viewModel.updateBalance(it) }
 
             // === EQ ===
-            SectionTitle("Equalizer")
+            SectionTitle("Égaliseur")
             for (b in 0 until FxSettings.BAND_COUNT) {
                 SliderSection(
                     title = formatFreq(FxSettings.bandFrequency(b)),
@@ -96,15 +106,15 @@ fun FxScreen(viewModel: FxViewModel, activity: MainActivity) {
                     onValueChange = { viewModel.updateEqBand(b, it) }
                 )
             }
-            TextButton(onClick = { viewModel.resetEq() }) { Text("Reset EQ") }
+            TextButton(onClick = { viewModel.resetEq() }) { Text("Réinitialiser EQ") }
 
             HorizontalDivider()
 
             // === Tone ===
-            SectionTitle("Tone")
-            SliderSection("Bass", settings.bassGainDb, -12f..12f,
+            SectionTitle("Tonalité")
+            SliderSection("Graves", settings.bassGainDb, -12f..12f,
                 "${"%.1f".format(settings.bassGainDb)} dB") { viewModel.updateBass(it) }
-            SliderSection("Treble", settings.trebleGainDb, -12f..12f,
+            SliderSection("Aigus", settings.trebleGainDb, -12f..12f,
                 "${"%.1f".format(settings.trebleGainDb)} dB") { viewModel.updateTreble(it) }
 
             HorizontalDivider()
@@ -172,10 +182,10 @@ fun FxScreen(viewModel: FxViewModel, activity: MainActivity) {
             HorizontalDivider()
 
             // === Reverb ===
-            SectionTitle("Reverb")
+            SectionTitle("Réverbération")
             SliderSection("Mix", settings.reverbMix, 0f..1f,
                 "${"%.0f".format(settings.reverbMix * 100)}%") { viewModel.updateReverbMix(it) }
-            SliderSection("Room Size", settings.reverbRoomSize, 0f..1f,
+            SliderSection("Taille de pièce", settings.reverbRoomSize, 0f..1f,
                 "${"%.0f".format(settings.reverbRoomSize * 100)}%") { viewModel.updateReverbRoom(it) }
 
             Spacer(modifier = Modifier.height(32.dp))
@@ -205,7 +215,7 @@ fun StatusCard(status: FxViewModel.Status, enabled: Boolean, viewModel: FxViewMo
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        if (enabled) "ACTIVE" else "BYPASSED",
+                        if (enabled) "EFFETS DEMANDÉS" else "DÉSACTIVÉ",
                         fontWeight = FontWeight.Bold, fontSize = 16.sp,
                         color = if (enabled) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.onSurfaceVariant
@@ -217,9 +227,9 @@ fun StatusCard(status: FxViewModel.Status, enabled: Boolean, viewModel: FxViewMo
             Spacer(modifier = Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!status.active) {
-                    Button(onClick = { viewModel.registerEffect(activity) }) { Text("Start", fontSize = 12.sp) }
+                    Button(onClick = { viewModel.registerEffect(activity) }) { Text("Démarrer", fontSize = 12.sp) }
                 } else {
-                    OutlinedButton(onClick = { viewModel.unregisterEffect() }) { Text("Stop", fontSize = 12.sp) }
+                    OutlinedButton(onClick = { viewModel.unregisterEffect() }) { Text("Arrêter", fontSize = 12.sp) }
                 }
             }
         }
@@ -246,5 +256,5 @@ private fun formatFreq(freq: Float): String =
 private fun balanceLabel(v: Float): String = when {
     v < -0.01f -> "L ${"%.0f".format(v * -100)}%"
     v > 0.01f -> "R ${"%.0f".format(v * 100)}%"
-    else -> "Center"
+    else -> "Centre"
 }
