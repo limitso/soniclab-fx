@@ -31,8 +31,8 @@ class OrbitEffect {
                     DynamicsProcessing.Config.Builder(DynamicsProcessing.VARIANT_FAVOR_TIME_RESOLUTION, 2, false, 0, false, 0, false, 0, false).build()).also { effects[id] = it }
                 check(fx.channelCount == 2) { "Deux canaux requis" }
                 check(fx.hasControl()) { "Contrôle refusé" }
-                fx.setInputGainbyChannelIndex(0, left)
-                fx.setInputGainbyChannelIndex(1, right)
+                fx.setInputGainByChannelIndex(0, left)
+                fx.setInputGainByChannelIndex(1, right)
                 if (!fx.enabled) fx.enabled = true
                 check(fx.enabled) { "Activation refusée" }
             } catch (e: Exception) { remove(id); failures[id] = e.toString() }
