@@ -19,6 +19,7 @@ data class FxSettings(
     val spatialMode: Int = SpatialProcessor.MODE_OFF,
     val spatial3d: Boolean = false,
     val spatial8d: Boolean = false,
+    val orbitReverse: Boolean = false,
     val surround: Boolean = false,
     val spatialWidth: Float = 0.6f,
     val spatialRotation: Float = 8f,
@@ -49,6 +50,7 @@ data class FxSettings(
                 spatialMode = p.getInt("spatial_mode", SpatialProcessor.MODE_OFF),
                 spatial3d = p.getBoolean("spatial_3d", false),
                 spatial8d = p.getBoolean("spatial_8d", false),
+                orbitReverse = p.getBoolean("orbit_reverse", false),
                 surround = p.getBoolean("surround", false),
                 spatialWidth = p.getFloat("spatial_width", 0.6f),
                 spatialRotation = p.getFloat("spatial_rotation", 8f),
@@ -75,6 +77,7 @@ data class FxSettings(
             putInt("spatial_mode", spatialMode)
             putBoolean("spatial_3d", spatial3d)
             putBoolean("spatial_8d", spatial8d)
+            putBoolean("orbit_reverse", orbitReverse)
             putBoolean("surround", surround)
             putFloat("spatial_width", spatialWidth)
             putFloat("spatial_rotation", spatialRotation)
