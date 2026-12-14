@@ -27,6 +27,7 @@ class FxOverlayService : Service(), AudioSessionDetector.SessionListener {
     private lateinit var sessionDetector: AudioSessionDetector
     private val effectManager = SystemEffectManager()
     private var currentSettings = FxSettings()
+    private var detecting = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -72,6 +73,7 @@ class FxOverlayService : Service(), AudioSessionDetector.SessionListener {
                     stopDetection()
                 }
                 effectManager.applySettings(s)
+                publishDiagnostics()
                 updateNotification(
                     if (s.enabled) "SonicLab FX — active (${effectManager.getAttachedSessions().size} sessions)"
                     else "SonicLab FX — bypassed"
@@ -94,17 +96,18 @@ class FxOverlayService : Service(), AudioSessionDetector.SessionListener {
     }
 
     private fun startDetection() {
-        sessionDetector.stop()
+        if (detecting) return
+        detecting = true
         sessionDetector.start(this)
+        if (sessionDetector.getActiveSessions().isEmpty()) effectManager.attachToSession(0)
         Log.i(TAG, "Session detection started")
     }
 
     private fun stopDetection() {
+        detecting = false
         sessionDetector.stop()
-        // Detach effects from all sessions
-        for (id in sessionDetector.getActiveSessions()) {
-            effectManager.detachFromSession(id)
-        }
+        effectManager.releaseAll()
+        com.soniclab.fx.audio.Diagnostics.publish("Service arrêté ou effets désactivés")
         Log.i(TAG, "Session detection stopped")
     }
 
@@ -112,15 +115,27 @@ class FxOverlayService : Service(), AudioSessionDetector.SessionListener {
 
     override fun onSessionStarted(sessionId: Int) {
         Log.i(TAG, "Session started: $sessionId, attaching effects...")
+        effectManager.detachFromSession(0)
         effectManager.attachToSession(sessionId)
         effectManager.applySettings(currentSettings)
+        publishDiagnostics()
         updateNotification("SonicLab FX — active (${effectManager.getAttachedSessions().size} sessions)")
     }
 
     override fun onSessionEnded(sessionId: Int) {
         Log.i(TAG, "Session ended: $sessionId, detaching effects...")
         effectManager.detachFromSession(sessionId)
+        if (detecting && effectManager.getAttachedSessions().isEmpty()) {
+            effectManager.attachToSession(0)
+            effectManager.applySettings(currentSettings)
+        }
+        publishDiagnostics()
         updateNotification("SonicLab FX — active (${effectManager.getAttachedSessions().size} sessions)")
+    }
+
+    private fun publishDiagnostics() {
+        val shizuku = runCatching { rikka.shizuku.Shizuku.pingBinder() && rikka.shizuku.Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED }.getOrDefault(false)
+        com.soniclab.fx.audio.Diagnostics.publish("Surveillance : $detecting\nShizuku autorisé : $shizuku (non utilisé pour les effets)\nSessions attachées hors sortie globale : ${effectManager.getAttachedSessions().count { it > 0 }}\n" + effectManager.report())
     }
 
     // --- Notification ---
