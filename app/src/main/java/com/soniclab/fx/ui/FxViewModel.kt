@@ -83,6 +83,9 @@ class FxViewModel(application: Application) : AndroidViewModel(application) {
             surround = mode == SpatialProcessor.MODE_SURROUND,
         ))
     }
+    fun toggleOrbit() = applySettings(_settings.value.copy(spatial8d = !_settings.value.spatial8d))
+    fun toggleOrbitDirection() = applySettings(_settings.value.copy(orbitReverse = !_settings.value.orbitReverse))
+    fun toggleNativeSpatial(on: Boolean) = applySettings(_settings.value.copy(spatial3d = on))
     fun updateSpatialWidth(w: Float) = applySettings(_settings.value.copy(spatialWidth = w.coerceIn(0f, 1f)))
     fun updateSpatialRotation(r: Float) = applySettings(_settings.value.copy(spatialRotation = r.coerceIn(4f, 60f)))
     fun updateSpatialPanDepth(d: Float) = applySettings(_settings.value.copy(spatialPanDepth = d.coerceIn(0.1f, 1f)))
@@ -150,6 +153,7 @@ class FxViewModel(application: Application) : AndroidViewModel(application) {
             putExtra("spatialMode", s.spatialMode)
             putExtra("spatial3d", s.spatial3d)
             putExtra("spatial8d", s.spatial8d)
+            putExtra("orbitReverse", s.orbitReverse)
             putExtra("surround", s.surround)
             putExtra("spatialWidth", s.spatialWidth)
             putExtra("spatialRotation", s.spatialRotation)
