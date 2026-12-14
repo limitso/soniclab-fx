@@ -24,6 +24,7 @@ data class FxSettings(
     val spatialWidth: Float = 0.6f,
     val spatialRotation: Float = 8f,
     val spatialPanDepth: Float = 0.6f,
+    val orbitImmersion: Float = 0.7f,
 ) {
     companion object {
         const val BAND_COUNT = 10
@@ -55,6 +56,7 @@ data class FxSettings(
                 spatialWidth = p.getFloat("spatial_width", 0.6f),
                 spatialRotation = p.getFloat("spatial_rotation", 8f),
                 spatialPanDepth = p.getFloat("spatial_pan_depth", 0.6f),
+                orbitImmersion = p.getFloat("orbit_immersion", 0.7f),
             )
         }
 
@@ -82,6 +84,7 @@ data class FxSettings(
             putFloat("spatial_width", spatialWidth)
             putFloat("spatial_rotation", spatialRotation)
             putFloat("spatial_pan_depth", spatialPanDepth)
+            putFloat("orbit_immersion", orbitImmersion)
             apply()
         }
     }
