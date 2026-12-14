@@ -25,6 +25,13 @@ data class FxSettings(
     val spatialRotation: Float = 8f,
     val spatialPanDepth: Float = 0.6f,
     val orbitImmersion: Float = 0.7f,
+    val motionMode: Int = 0,
+    val motionDistance: Float = 0.65f,
+    val motionHeight: Float = 0.6f,
+    val distancePeriod: Float = 19f,
+    val heightPeriod: Float = 27f,
+    val motionSmooth: Float = 0.65f,
+
 ) {
     companion object {
         const val BAND_COUNT = 10
@@ -57,6 +64,13 @@ data class FxSettings(
                 spatialRotation = p.getFloat("spatial_rotation", 8f),
                 spatialPanDepth = p.getFloat("spatial_pan_depth", 0.6f),
                 orbitImmersion = p.getFloat("orbit_immersion", 0.7f),
+                motionMode = p.getInt("motionMode", 0),
+                motionDistance = p.getFloat("motionDistance", 0.65f),
+                motionHeight = p.getFloat("motionHeight", 0.6f),
+                distancePeriod = p.getFloat("distancePeriod", 19f),
+                heightPeriod = p.getFloat("heightPeriod", 27f),
+                motionSmooth = p.getFloat("motionSmooth", 0.65f),
+
             )
         }
 
@@ -85,6 +99,13 @@ data class FxSettings(
             putFloat("spatial_rotation", spatialRotation)
             putFloat("spatial_pan_depth", spatialPanDepth)
             putFloat("orbit_immersion", orbitImmersion)
+            putInt("motionMode", motionMode)
+            putFloat("motionDistance", motionDistance)
+            putFloat("motionHeight", motionHeight)
+            putFloat("distancePeriod", distancePeriod)
+            putFloat("heightPeriod", heightPeriod)
+            putFloat("motionSmooth", motionSmooth)
+
             apply()
         }
     }

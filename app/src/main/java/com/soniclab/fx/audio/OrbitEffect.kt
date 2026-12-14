@@ -12,11 +12,17 @@ class OrbitEffect {
     private val failures = mutableMapOf<Int, String>()
     companion object {
         private val _angle = kotlinx.coroutines.flow.MutableStateFlow(0f)
+        private val _position = kotlinx.coroutines.flow.MutableStateFlow(Triple(0f, 0f, 0f))
+        val position: kotlinx.coroutines.flow.StateFlow<Triple<Float, Float, Float>> = _position
         val angle: kotlinx.coroutines.flow.StateFlow<Float> = _angle
     }
     private val filterErrors = mutableMapOf<Int, String>()
     private val filterApplied = mutableMapOf<Int, Boolean>()
     private var phase = 0.0
+    private var distancePhase = 0.0
+    private var heightPhase = 0.0
+    private var distance = 0f
+    private var height = 0f
     private var last = 0L
     fun update(ids: Set<Int>, s: FxSettings) {
         val wanted = if (s.enabled && (s.spatial8d || abs(s.balance) > 0.001f)) ids.filter { it > 0 }.toSet() else emptySet()
@@ -24,13 +30,28 @@ class OrbitEffect {
         failures.keys.retainAll(wanted)
         filterErrors.keys.retainAll(wanted)
         filterApplied.keys.retainAll(wanted)
-        if (wanted.isEmpty()) { last = 0; phase = 0.0; _angle.value = 0f; return }
+        if (wanted.isEmpty()) { last = 0; phase = 0.0; distancePhase = 0.0; heightPhase = 0.0; distance = 0f; height = 0f; _position.value = Triple(0f,0f,0f); _angle.value = 0f; return }
         val now = SystemClock.elapsedRealtime()
         val dt = if (last == 0L) 0.0 else (now-last).coerceIn(0L, 200L)/1000.0
         last = now
         if (s.spatial8d) phase = (phase + dt * 2 * PI / s.spatialRotation.coerceIn(4f,60f) * if (s.orbitReverse) -1 else 1) % (2*PI)
         _angle.value = (((phase * 180 / PI) % 360 + 360) % 360).toFloat()
         val immersion = if (s.spatial8d) s.orbitImmersion.coerceIn(0f,1f) else 0f
+        if (s.spatial8d) {
+            distancePhase = (distancePhase + dt * 2 * PI / s.distancePeriod.coerceIn(4f,90f)) % (2*PI)
+            heightPhase = (heightPhase + dt * 2 * PI / s.heightPeriod.coerceIn(4f,90f)) % (2*PI)
+        }
+        val mode = if (s.spatial8d) s.motionMode else 0
+        val dWave = if (mode == 4) (0.7*sin(distancePhase) + 0.3*sin(heightPhase)) else sin(distancePhase)
+        val hWave = if (mode == 4) (0.7*sin(heightPhase) + 0.3*cos(distancePhase)) else sin(heightPhase)
+        val targetD = if (mode in listOf(1,3,4,5)) ((1+dWave)/2).toFloat()*s.motionDistance.coerceIn(0f,1f) else 0f
+        val targetH = if (mode in listOf(2,3,4,5)) hWave.toFloat()*s.motionHeight.coerceIn(0f,1f) else 0f
+        val alpha = (1-exp(-dt/(0.04+0.65*s.motionSmooth.coerceIn(0f,1f)))).toFloat()
+        distance += (targetD-distance)*alpha
+        height += (targetH-height)*alpha
+        if (!s.spatial8d || mode == 0) { distance = 0f; height = 0f }
+        _position.value = Triple(_angle.value, distance, height)
+        val distanceLoss = 9f*distance*immersion
         val rear = ((1 - cos(phase)) / 2).toFloat() * immersion
         val pan = (s.balance + if (s.spatial8d) sin(phase).toFloat()*s.spatialPanDepth else 0f).coerceIn(-1f,1f)
         val left = (20 * log10(sqrt((1-pan.toDouble()).coerceIn(0.0001,1.0)))).toFloat()
@@ -50,9 +71,9 @@ class OrbitEffect {
                 step = "activation"
                 if (!fx.enabled) fx.enabled = true
                 step = "gain gauche $left dB"
-                fx.setInputGainbyChannel(0, (left - 2f * rear).coerceAtLeast(-30f))
+                fx.setInputGainbyChannel(0, (left - 2f * rear - distanceLoss).coerceAtLeast(-30f))
                 step = "gain droit $right dB"
-                fx.setInputGainbyChannel(1, (right - 2f * rear).coerceAtLeast(-30f))
+                fx.setInputGainbyChannel(1, (right - 2f * rear - distanceLoss).coerceAtLeast(-30f))
                 // Keep the proven gain engine alive even if spectral processing fails.
                 if (id !in filterErrors && (immersion > 0f || filterApplied[id] == true)) {
                     try {
@@ -65,7 +86,11 @@ class OrbitEffect {
                                 val band = eq.getBand(b)
                                 val high = (ln((band.cutoffFrequency / 1000f).coerceAtLeast(1f)) / ln(8f)).coerceIn(0f,1f)
                                 band.isEnabled = true
-                                band.gain = -(5f * rear + 5f * far) * high
+                                val hz = band.cutoffFrequency.coerceAtLeast(20f)
+                                val notchCenter = if (height >= 0f) 8000f else 3500f
+                                val oct = ln(hz/notchCenter)/ln(2f)
+                                val elevationLoss = 7f*abs(height)*immersion*exp(-oct*oct/0.8f)
+                                band.gain = (-(5f * rear + 5f * far + 6f*distance*immersion) * high - elevationLoss).coerceAtLeast(-18f)
                                 eq.setBand(b, band)
                             }
                             fx.setPreEqByChannelIndex(ch, eq)
@@ -84,11 +109,12 @@ class OrbitEffect {
         }
     }
     private fun remove(id: Int) { effects.remove(id)?.let { fx -> runCatching { fx.enabled = false }; runCatching { fx.release() } } }
-    fun clear() { effects.keys.toList().forEach { remove(it) }; failures.clear(); filterErrors.clear(); filterApplied.clear(); last = 0; phase = 0.0; _angle.value = 0f }
+    fun clear() { effects.keys.toList().forEach { remove(it) }; failures.clear(); filterErrors.clear(); filterApplied.clear(); last = 0; phase = 0.0; distancePhase = 0.0; heightPhase = 0.0; distance = 0f; height = 0f; _position.value = Triple(0f,0f,0f); _angle.value = 0f }
     fun report(): String = buildString {
         append("8D / balance (expérimental) : ")
         if (effects.isEmpty()) append("aucun moteur actif")
         effects.forEach { (id, fx) -> append(runCatching { "\nSession $id : canaux=${fx.channelCount}, actif=${fx.enabled}, contrôle=${fx.hasControl()}, G=${fx.getInputGainByChannelIndex(0)} dB, D=${fx.getInputGainByChannelIndex(1)} dB" }.getOrElse { it.toString() }) }
+        append("\n3D Motion : angle=${_angle.value}, distance=$distance, elevation=$height")
         append("\nImmersion spectrale : ")
         append(filterApplied.filterValues { it }.keys.joinToString().ifEmpty { "inactive" })
         filterErrors.forEach { (id, error) -> append("\nSession $id : filtre indisponible, balance conservée : $error") }
