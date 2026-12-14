@@ -52,6 +52,7 @@ class SystemEffectManager {
     }
     fun report(): String = buildString {
         for ((id, fx) in sessionEffects) {
+            fx.equalizer?.let { eq -> appendLine(runCatching { (0 until eq.numberOfBands.toInt()).joinToString(prefix = "EQ lu : ") { b -> "${eq.getCenterFreq(b.toShort()) / 1000}Hz=${eq.getBandLevel(b.toShort()) / 100f}dB" } }.getOrDefault("Lecture EQ impossible")) }
             appendLine("Session $id" + if (id == 0) " (sortie globale expérimentale)" else "")
             for ((name, effect) in listOf("EQ" to fx.equalizer, "Graves" to fx.bassBoost, "Spatial" to fx.virtualizer, "Réverbération" to fx.reverb)) {
                 appendLine("$name : " + if (effect == null) "indisponible" else runCatching { "activé=${effect.enabled}, contrôle=${effect.hasControl()}" }.getOrDefault("état inaccessible"))
