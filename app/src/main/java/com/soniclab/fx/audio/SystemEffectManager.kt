@@ -50,6 +50,12 @@ class SystemEffectManager {
             null
         }
     }
+    fun nativeBands(): List<NativeBand> = runCatching {
+        val eq = (sessionEffects.entries.firstOrNull { it.key > 0 && it.value.equalizer != null }?.value?.equalizer
+            ?: sessionEffects.values.firstOrNull { it.equalizer != null }?.equalizer) ?: return emptyList()
+        val range = eq.bandLevelRange
+        (0 until eq.numberOfBands.toInt()).map { NativeBand(eq.getCenterFreq(it.toShort()) / 1000f, range[0] / 100f, range[1] / 100f) }
+    }.getOrDefault(emptyList())
     fun report(): String = buildString {
         for ((id, fx) in sessionEffects) {
             fx.equalizer?.let { eq -> appendLine(runCatching { (0 until eq.numberOfBands.toInt()).joinToString(prefix = "EQ lu : ") { b -> "${eq.getCenterFreq(b.toShort()) / 1000}Hz=${eq.getBandLevel(b.toShort()) / 100f}dB" } }.getOrDefault("Lecture EQ impossible")) }
@@ -91,7 +97,7 @@ class SystemEffectManager {
         // Virtualizer
         effects.virtualizer?.let { vz ->
             try {
-                val strength = if (settings.spatial3d || settings.enhanceEnabled) {
+                val strength = if (settings.spatial3d) {
                     (settings.spatialWidth * 1000).toInt().coerceIn(0, 1000)
                 } else 0
                 vz.setStrength(strength.toShort())
