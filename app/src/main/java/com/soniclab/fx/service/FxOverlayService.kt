@@ -103,6 +103,7 @@ class FxOverlayService : Service(), AudioSessionDetector.SessionListener {
                     spatialWidth = intent.getFloatExtra("spatialWidth", 0.6f),
                     spatialRotation = intent.getFloatExtra("spatialRotation", 8f),
                     spatialPanDepth = intent.getFloatExtra("spatialPanDepth", 0.6f),
+                    orbitImmersion = intent.getFloatExtra("orbitImmersion", 0.7f),
                 )
                 currentSettings = s
                 if (s.enabled) {
