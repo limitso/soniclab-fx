@@ -146,6 +146,7 @@ class FxOverlayService : Service(), AudioSessionDetector.SessionListener {
         manualId = null
         sessionDetector.stop()
         effectManager.releaseAll()
+        com.soniclab.fx.audio.Diagnostics.publishBands(emptyList())
         com.soniclab.fx.audio.Diagnostics.publish("Service arrêté ou effets désactivés")
         Log.i(TAG, "Session detection stopped")
     }
@@ -161,6 +162,7 @@ class FxOverlayService : Service(), AudioSessionDetector.SessionListener {
     }
 
     private fun publishDiagnostics() {
+        com.soniclab.fx.audio.Diagnostics.publishBands(effectManager.nativeBands())
         val shizuku = runCatching { rikka.shizuku.Shizuku.pingBinder() && rikka.shizuku.Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED }.getOrDefault(false)
         com.soniclab.fx.audio.Diagnostics.publish("Surveillance : $detecting\nShizuku autorisé : $shizuku (scan privilégié expérimental)\nSessions attachées hors sortie globale : ${effectManager.getAttachedSessions().count { it > 0 }}\nMode manuel : $manualId\n$scanReport\n" + effectManager.report())
     }
