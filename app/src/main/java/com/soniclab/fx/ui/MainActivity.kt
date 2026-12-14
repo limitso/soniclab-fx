@@ -82,7 +82,7 @@ fun FxScreen(viewModel: FxViewModel, activity: MainActivity) {
             val bands by Diagnostics.bands.collectAsState()
             val reportNow by Diagnostics.report.collectAsState()
             Text(if (reportNow.contains("Sessions Spotify actives : [") && !reportNow.contains("Sessions Spotify actives : []")) "Spotify détecté" else "En attente de session audio", color = MaterialTheme.colorScheme.primary)
-            SectionTitle("Immersion 8D · expérimental")
+            SectionTitle("3D Motion · expérimental")
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -93,18 +93,36 @@ fun FxScreen(viewModel: FxViewModel, activity: MainActivity) {
                     SliderSection("Durée du cycle", settings.spatialRotation.coerceIn(4f,60f), 4f..60f, "${settings.spatialRotation.toInt()} s", "Rapide ← → Lent : durée d'un aller-retour complet.") { viewModel.updateSpatialRotation(it) }
                     SliderSection("Amplitude", settings.spatialPanDepth.coerceIn(0.1f,1f), 0.1f..1f, "${(settings.spatialPanDepth*100).toInt()} %", "Discret ← → Prononcé : écart de volume entre les oreilles.") { viewModel.updateSpatialPanDepth(it) }
                     SliderSection("Immersion", settings.orbitImmersion, 0f..1f, "${(settings.orbitImmersion*100).toInt()} %", "0 % : balance seule. 100 % : aigus atténués derrière et dans l’oreille éloignée, profondeur renforcée.") { viewModel.updateOrbitImmersion(it) }
-                    val angle by com.soniclab.fx.audio.OrbitEffect.angle.collectAsState()
+                    Text("Trajectoire", fontWeight = FontWeight.Bold)
+                    listOf("8D Classic", "Spirale", "Vague", "Immersion libre", "Variations douces", "Personnalisé").forEachIndexed { index, name ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = settings.motionMode == index, onClick = { viewModel.setMotionMode(index) })
+                            Text(name)
+                        }
+                    }
+                    if (settings.motionMode != 0) {
+                        SliderSection("Distance", settings.motionDistance, 0f..1f, "${(settings.motionDistance*100).toInt()} %", "0 : fixe. 100 : éloignement marqué.") { viewModel.setMotionDistance(it) }
+                        SliderSection("Cycle de distance", settings.distancePeriod, 4f..90f, "${settings.distancePeriod.toInt()} s", "Durée du rapprochement et éloignement.") { viewModel.setDistancePeriod(it) }
+                        SliderSection("Élévation", settings.motionHeight, 0f..1f, "${(settings.motionHeight*100).toInt()} %", "Simulation verticale par filtres, non binaurale.") { viewModel.setMotionHeight(it) }
+                        SliderSection("Cycle vertical", settings.heightPeriod, 4f..90f, "${settings.heightPeriod.toInt()} s", "Durée de la montée et descente.") { viewModel.setHeightPeriod(it) }
+                        SliderSection("Fluidité", settings.motionSmooth, 0f..1f, "${(settings.motionSmooth*100).toInt()} %", "Lissage des changements de distance et hauteur.") { viewModel.setMotionSmooth(it) }
+                    }
+                    val position by com.soniclab.fx.audio.OrbitEffect.position.collectAsState()
+                    val angle = position.first
                     val orbitColor = MaterialTheme.colorScheme.primary
                     val trackColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
                     Text("Avant", Modifier.align(Alignment.CenterHorizontally))
                     Canvas(Modifier.fillMaxWidth().height(130.dp)) {
-                        val r = size.height * 0.39f
+                        val r = size.height * 0.25f
                         val a = angle * kotlin.math.PI / 180.0
                         drawCircle(trackColor, r, center, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
                         drawCircle(trackColor, r * 0.33f, center)
-                        drawCircle(orbitColor, 7.dp.toPx(), Offset(center.x + r * kotlin.math.sin(a).toFloat(), center.y - r * kotlin.math.cos(a).toFloat()))
+                        val radius = r * (1f + position.second * 0.65f)
+                        val point = Offset(center.x + radius * kotlin.math.sin(a).toFloat(), center.y - radius * 0.5f * kotlin.math.cos(a).toFloat() - position.third * size.height * 0.22f)
+                        drawLine(trackColor, center, point, strokeWidth = 2.dp.toPx())
+                        drawCircle(orbitColor, 7.dp.toPx(), point)
                     }
-                    Text("Arrière · position calculée, non mesurée", Modifier.align(Alignment.CenterHorizontally), fontSize = 12.sp)
+                    Text("Distance ${(position.second*100).toInt()} % · Hauteur ${(position.third*100).toInt()} % · simulation", Modifier.align(Alignment.CenterHorizontally), fontSize = 12.sp)
                     TextButton(onClick = { viewModel.toggleOrbitDirection() }) { Text(if (settings.orbitReverse) "Départ vers la gauche" else "Départ vers la droite") }
                     SliderSection("Balance stéréo", settings.balance, -1f..1f, balanceLabel(settings.balance), "Gauche ← → Droite : décale le centre sonore. Teste ce réglage sans 8D.") { viewModel.updateBalance(it) }
                     TextButton(onClick = { viewModel.updateBalance(0f) }) { Text("Recentrer") }

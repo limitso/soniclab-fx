@@ -83,6 +83,12 @@ class FxViewModel(application: Application) : AndroidViewModel(application) {
             surround = mode == SpatialProcessor.MODE_SURROUND,
         ))
     }
+    fun setMotionMode(v: Int) = applySettings(_settings.value.copy(motionMode = v))
+    fun setMotionDistance(v: Float) = applySettings(_settings.value.copy(motionDistance = v))
+    fun setMotionHeight(v: Float) = applySettings(_settings.value.copy(motionHeight = v))
+    fun setDistancePeriod(v: Float) = applySettings(_settings.value.copy(distancePeriod = v))
+    fun setHeightPeriod(v: Float) = applySettings(_settings.value.copy(heightPeriod = v))
+    fun setMotionSmooth(v: Float) = applySettings(_settings.value.copy(motionSmooth = v))
     fun toggleOrbit() = applySettings(_settings.value.copy(spatial8d = !_settings.value.spatial8d))
     fun toggleOrbitDirection() = applySettings(_settings.value.copy(orbitReverse = !_settings.value.orbitReverse))
     fun toggleNativeSpatial(on: Boolean) = applySettings(_settings.value.copy(spatial3d = on))
@@ -160,6 +166,13 @@ class FxViewModel(application: Application) : AndroidViewModel(application) {
             putExtra("spatialRotation", s.spatialRotation)
             putExtra("spatialPanDepth", s.spatialPanDepth)
             putExtra("orbitImmersion", s.orbitImmersion)
+            putExtra("motionMode", s.motionMode)
+            putExtra("motionDistance", s.motionDistance)
+            putExtra("motionHeight", s.motionHeight)
+            putExtra("distancePeriod", s.distancePeriod)
+            putExtra("heightPeriod", s.heightPeriod)
+            putExtra("motionSmooth", s.motionSmooth)
+
         }
         ContextCompat.startForegroundService(context, intent)
     }
