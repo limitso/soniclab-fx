@@ -79,8 +79,16 @@ fun FxScreen(viewModel: FxViewModel, activity: MainActivity) {
             val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
-                    Text("Diagnostic V1.1", fontWeight = FontWeight.Bold)
+                    Text("Diagnostic V1.2", fontWeight = FontWeight.Bold)
                     Text(report, fontSize = 12.sp)
+                    var manual by remember { mutableStateOf("") }
+                    OutlinedTextField(value = manual, onValueChange = { manual = it.filter { c -> c.isDigit() }.take(9) }, label = { Text("Session manuelle (vide = auto)") })
+                    TextButton(onClick = {
+                        activity.startService(android.content.Intent(activity, com.soniclab.fx.service.FxOverlayService::class.java).apply {
+                            action = com.soniclab.fx.service.FxOverlayService.ACTION_MANUAL
+                            putExtra("session", manual.toIntOrNull() ?: 0)
+                        })
+                    }) { Text("Appliquer la session") }
                     TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(report)) }) { Text("Copier le diagnostic") }
                     Text("Les effets DSP personnalisés (8D, balance, normalisation) ne sont pas reliés au son externe.", fontSize = 12.sp)
                 }
