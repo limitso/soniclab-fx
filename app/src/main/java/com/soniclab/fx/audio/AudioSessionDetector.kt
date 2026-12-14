@@ -24,10 +24,7 @@ class AudioSessionDetector(private val audioManager: AudioManager) {
                 val sessionId = getSessionId(config)
                 val contentType = config.audioAttributes.contentType
                 val usage = config.audioAttributes.usage
-                val playerState = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-                    config.playerState
-                } else "N/A"
-                Log.d(TAG, "  Config: sessionId=$sessionId, contentType=$contentType, usage=$usage, playerState=$playerState, packageName=${config.packageName}")
+                Log.d(TAG, "Config: sessionId=$sessionId, contentType=$contentType, usage=$usage")
             }
 
             val activeSessions = configs
@@ -65,10 +62,7 @@ class AudioSessionDetector(private val audioManager: AudioManager) {
             val sessionId = getSessionId(config)
             val contentType = config.audioAttributes.contentType
             val usage = config.audioAttributes.usage
-            val playerState = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-                config.playerState
-            } else "N/A"
-            Log.d(TAG, "  Initial config: sessionId=$sessionId, contentType=$contentType, usage=$usage, playerState=$playerState, packageName=${config.packageName}")
+            Log.d(TAG, "Initial config: sessionId=$sessionId, contentType=$contentType, usage=$usage")
             if (sessionId > 0 && !trackedSessions.contains(sessionId)) {
                 trackedSessions.add(sessionId)
                 Log.i(TAG, "Existing audio session: $sessionId")
