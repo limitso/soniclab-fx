@@ -88,6 +88,7 @@ class FxViewModel(application: Application) : AndroidViewModel(application) {
     fun toggleNativeSpatial(on: Boolean) = applySettings(_settings.value.copy(spatial3d = on))
     fun updateSpatialWidth(w: Float) = applySettings(_settings.value.copy(spatialWidth = w.coerceIn(0f, 1f)))
     fun updateSpatialRotation(r: Float) = applySettings(_settings.value.copy(spatialRotation = r.coerceIn(4f, 60f)))
+    fun updateOrbitImmersion(v: Float) = applySettings(_settings.value.copy(orbitImmersion = v.coerceIn(0f,1f)))
     fun updateSpatialPanDepth(d: Float) = applySettings(_settings.value.copy(spatialPanDepth = d.coerceIn(0.1f, 1f)))
 
     fun registerEffect(activity: MainActivity) {
@@ -158,6 +159,7 @@ class FxViewModel(application: Application) : AndroidViewModel(application) {
             putExtra("spatialWidth", s.spatialWidth)
             putExtra("spatialRotation", s.spatialRotation)
             putExtra("spatialPanDepth", s.spatialPanDepth)
+            putExtra("orbitImmersion", s.orbitImmersion)
         }
         ContextCompat.startForegroundService(context, intent)
     }

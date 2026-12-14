@@ -64,7 +64,7 @@ fun FxScreen(viewModel: FxViewModel, activity: MainActivity) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("SonicLab FX 1.4", fontWeight = FontWeight.Bold) },
+                title = { Text("SonicLab FX 1.5", fontWeight = FontWeight.Bold) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
             )
         }
@@ -89,9 +89,22 @@ fun FxScreen(viewModel: FxViewModel, activity: MainActivity) {
                         Text("Mouvement automatique", Modifier.weight(1f))
                         Switch(checked = settings.spatial8d, onCheckedChange = { viewModel.toggleOrbit() })
                     }
-                    Text("Déplace progressivement le son entre les oreilles. Casque stéréo recommandé. Pas de simulation avant/arrière réelle.", fontSize = 12.sp)
+                    Text("Rotation stéréo et indices spectraux avant/arrière expérimentaux. Casque stéréo recommandé. Pas de HRTF réelle.", fontSize = 12.sp)
                     SliderSection("Durée du cycle", settings.spatialRotation.coerceIn(4f,60f), 4f..60f, "${settings.spatialRotation.toInt()} s", "Rapide ← → Lent : durée d'un aller-retour complet.") { viewModel.updateSpatialRotation(it) }
                     SliderSection("Amplitude", settings.spatialPanDepth.coerceIn(0.1f,1f), 0.1f..1f, "${(settings.spatialPanDepth*100).toInt()} %", "Discret ← → Prononcé : écart de volume entre les oreilles.") { viewModel.updateSpatialPanDepth(it) }
+                    SliderSection("Immersion", settings.orbitImmersion, 0f..1f, "${(settings.orbitImmersion*100).toInt()} %", "0 % : balance seule. 100 % : aigus atténués derrière et dans l’oreille éloignée, profondeur renforcée.") { viewModel.updateOrbitImmersion(it) }
+                    val angle by com.soniclab.fx.audio.OrbitEffect.angle.collectAsState()
+                    val orbitColor = MaterialTheme.colorScheme.primary
+                    val trackColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                    Text("Avant", Modifier.align(Alignment.CenterHorizontally))
+                    Canvas(Modifier.fillMaxWidth().height(130.dp)) {
+                        val r = size.height * 0.39f
+                        val a = angle * kotlin.math.PI / 180.0
+                        drawCircle(trackColor, r, center, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+                        drawCircle(trackColor, r * 0.33f, center)
+                        drawCircle(orbitColor, 7.dp.toPx(), Offset(center.x + r * kotlin.math.sin(a).toFloat(), center.y - r * kotlin.math.cos(a).toFloat()))
+                    }
+                    Text("Arrière · position calculée, non mesurée", Modifier.align(Alignment.CenterHorizontally), fontSize = 12.sp)
                     TextButton(onClick = { viewModel.toggleOrbitDirection() }) { Text(if (settings.orbitReverse) "Départ vers la gauche" else "Départ vers la droite") }
                     SliderSection("Balance stéréo", settings.balance, -1f..1f, balanceLabel(settings.balance), "Gauche ← → Droite : décale le centre sonore. Teste ce réglage sans 8D.") { viewModel.updateBalance(it) }
                     TextButton(onClick = { viewModel.updateBalance(0f) }) { Text("Recentrer") }
@@ -142,7 +155,7 @@ fun FxScreen(viewModel: FxViewModel, activity: MainActivity) {
             val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
             if (showDiagnostic) Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
-                    Text("Diagnostic V1.4", fontWeight = FontWeight.Bold)
+                    Text("Diagnostic V1.5", fontWeight = FontWeight.Bold)
                     Text(report, fontSize = 12.sp)
                     var manual by remember { mutableStateOf("") }
                     OutlinedTextField(value = manual, onValueChange = { manual = it.filter { c -> c.isDigit() }.take(9) }, label = { Text("Session manuelle (vide = auto)") })
