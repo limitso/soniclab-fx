@@ -64,7 +64,7 @@ fun FxScreen(viewModel: FxViewModel, activity: MainActivity) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("SonicLab FX 1.6.1", fontWeight = FontWeight.Bold) },
+                title = { Text("SonicLab FX 1.7 Alpha", fontWeight = FontWeight.Bold) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
             )
         }
@@ -76,6 +76,7 @@ fun FxScreen(viewModel: FxViewModel, activity: MainActivity) {
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            BinauralPanel()
             // Status & Toggle
             StatusCard(status, settings.enabled, viewModel, activity)
 
