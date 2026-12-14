@@ -12,16 +12,23 @@ object PrivilegedScan {
         val method = Shizuku::class.java.getDeclaredMethod("newProcess", Array<String>::class.java, Array<String>::class.java, String::class.java)
         method.isAccessible = true
         val process = method.invoke(null, args, null, null) as Process
-        val readers = Executors.newFixedThreadPool(2)
+        val readers = Executors.newFixedThreadPool(3)
         try {
             val out = readers.submit<String> { process.inputStream.bufferedReader().use { it.readText() } }
             val err = readers.submit<String> { process.errorStream.bufferedReader().use { it.readText() } }
-            if (!process.waitFor(8, TimeUnit.SECONDS)) error("Délai dépassé")
+            val exit = readers.submit<Int> { process.waitFor() }
+            val status = exit.get(15, TimeUnit.SECONDS)
             val stdout = out.get(2, TimeUnit.SECONDS)
             val stderr = err.get(2, TimeUnit.SECONDS)
-            check(process.exitValue() == 0) { stderr.take(300) }
+            check(status == 0) { "Code $status : ${stderr.take(300)}" }
             return stdout
-        } finally { process.destroy(); readers.shutdownNow() }
+        } catch (e: Exception) {
+            val cause = e.cause ?: e
+            throw IllegalStateException("${args.joinToString(" ")} : ${cause.message ?: cause.javaClass.simpleName}", e)
+        } finally {
+            try { process.destroy() } catch (_: Exception) {}
+            readers.shutdownNow()
+        }
     }
     fun parse(audio: String, uid: Int): Set<Int> {
         val uidPattern = Regex("(?:uid|u/pid)\\s*[:=]\\s*(\\d+)", RegexOption.IGNORE_CASE)
@@ -40,5 +47,5 @@ object PrivilegedScan {
         val ids = parse(audio, uid)
         val relevant = audio.lineSequence().filter { it.contains("piid", true) && it.contains(uid.toString()) }.take(12).joinToString("\n").take(2500)
         Result(ids, "Shizuku UID=$identity ; Spotify UID=$uid\nSessions Spotify actives : $ids\nExtrait audio :\n$relevant")
-    } catch (e: Exception) { Result(emptySet(), "Scan privilégié : ${e.cause?.message ?: e.message}") }
+    } catch (e: Exception) { Result(emptySet(), "Scan privilégié : ${e.message ?: e.javaClass.simpleName}") }
 }
