@@ -11,6 +11,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import com.soniclab.fx.audio.Diagnostics
+import com.soniclab.fx.audio.NativeBand
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -60,7 +64,7 @@ fun FxScreen(viewModel: FxViewModel, activity: MainActivity) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("SonicLab FX", fontWeight = FontWeight.Bold) },
+                title = { Text("SonicLab FX 1.3", fontWeight = FontWeight.Bold) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
             )
         }
@@ -75,11 +79,55 @@ fun FxScreen(viewModel: FxViewModel, activity: MainActivity) {
             // Status & Toggle
             StatusCard(status, settings.enabled, viewModel, activity)
 
+            val bands by Diagnostics.bands.collectAsState()
+            val reportNow by Diagnostics.report.collectAsState()
+            Text(if (reportNow.contains("Sessions Spotify actives : [") && !reportNow.contains("Sessions Spotify actives : []")) "Spotify détecté" else "En attente de session audio", color = MaterialTheme.colorScheme.primary)
+            SectionTitle("Égaliseur natif")
+            if (bands.isEmpty()) Text("Démarre SonicLab et lance une musique pour afficher les fréquences.")
+            val mapped = bands.map { band -> (0 until FxSettings.BAND_COUNT).minByOrNull { kotlin.math.abs(kotlin.math.ln(band.hz / FxSettings.bandFrequency(it))) } ?: 0 }
+            val gains = mapped.map { settings.eqBandGains[it] }
+            if (bands.isNotEmpty()) {
+                val color = MaterialTheme.colorScheme.primary
+                val gridColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f)
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp)) {
+                        Canvas(Modifier.fillMaxWidth().height(120.dp)) {
+                            val limit = maxOf(15f, bands.maxOf { maxOf(kotlin.math.abs(it.min), kotlin.math.abs(it.max)) })
+                            fun point(i: Int): Offset = Offset(size.width * (i + 0.5f) / bands.size, size.height * (0.5f - gains[i].coerceIn(-limit, limit) / (2 * limit)))
+                            for (i in 0..4) drawLine(gridColor, Offset(0f, size.height*i/4), Offset(size.width, size.height*i/4))
+                            for (i in 1 until gains.size) drawLine(color, point(i-1), point(i), strokeWidth = 3.dp.toPx())
+                            for (i in gains.indices) drawCircle(color, 4.dp.toPx(), point(i))
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) { bands.forEach { Text(formatFreq(it.hz), fontSize = 10.sp) } }
+                    }
+                }
+                bands.forEachIndexed { i, band ->
+                    SliderSection(formatFreq(band.hz), gains[i].coerceIn(band.min, band.max), maxOf(-15f, band.min)..minOf(15f, band.max), "${"%.1f".format(gains[i])} dB") { viewModel.updateEqBand(mapped[i], it) }
+                }
+                Text("Préréglages", fontWeight = FontWeight.Bold)
+                val presets = listOf("Neutre" to listOf(0f,0f,0f,0f,0f), "Graves" to listOf(5f,3f,0f,-1f,-2f), "Voix" to listOf(-4f,-2f,3f,4f,0f), "Rock" to listOf(3f,2f,-2f,3f,4f), "Immersion" to listOf(3f,1f,-1f,2f,3f), "Électro" to listOf(4f,2f,-2f,1f,3f))
+                presets.chunked(2).forEach { pair -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { pair.forEach { preset -> OutlinedButton(modifier = Modifier.weight(1f), onClick = { viewModel.applyPreset(listOf(60f,230f,910f,3600f,14000f).zip(preset.second)) }) { Text(preset.first) } } } }
+                Row { TextButton(onClick = { viewModel.savePreset() }) { Text("Sauver mon profil") }; TextButton(onClick = { viewModel.loadPreset() }) { Text("Rappeler") } }
+                TextButton(onClick = { viewModel.resetEq() }) { Text("Réinitialiser") }
+            }
+            HorizontalDivider()
+            var experimental by remember { mutableStateOf(false) }
+            TextButton(onClick = { experimental = !experimental }) { Text(if (experimental) "Masquer les effets expérimentaux" else "Effets expérimentaux") }
+            if (experimental) {
+                Text("Disponibilité et effet audible à vérifier sur ton appareil.")
+                SliderSection("Renfort des graves", settings.bassGainDb.coerceIn(0f,12f), 0f..12f, "${(settings.bassGainDb.coerceIn(0f,12f)/12f*100).toInt()} %") { viewModel.updateBass(it) }
+                Row(verticalAlignment = Alignment.CenterVertically) { Text("Spatialisation native", Modifier.weight(1f)); Switch(checked = settings.spatial3d, onCheckedChange = { viewModel.setSpatialMode(if (it) SpatialProcessor.MODE_3D else SpatialProcessor.MODE_OFF) }) }
+                if (settings.spatial3d) SliderSection("Intensité", settings.spatialWidth, 0f..1f, "${(settings.spatialWidth*100).toInt()} %") { viewModel.updateSpatialWidth(it) }
+                Row(verticalAlignment = Alignment.CenterVertically) { Text("Réverbération native", Modifier.weight(1f)); Switch(checked = settings.reverbMix > 0f, onCheckedChange = { viewModel.updateReverbMix(if (it) 1f else 0f) }) }
+                if (settings.reverbMix > 0f) Row { listOf("Petite" to 0.1f,"Moyenne" to 0.5f,"Grande" to 0.9f).forEach { (name,value) -> TextButton(onClick = { viewModel.updateReverbRoom(value) }) { Text(name) } } }
+            }
+            var showDiagnostic by remember { mutableStateOf(false) }
+            TextButton(onClick = { showDiagnostic = !showDiagnostic }) { Text(if (showDiagnostic) "Masquer le diagnostic" else "Diagnostic avancé") }
             val report by com.soniclab.fx.audio.Diagnostics.report.collectAsState()
             val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
-            Card(modifier = Modifier.fillMaxWidth()) {
+            if (showDiagnostic) Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
-                    Text("Diagnostic V1.2", fontWeight = FontWeight.Bold)
+                    Text("Diagnostic V1.3", fontWeight = FontWeight.Bold)
                     Text(report, fontSize = 12.sp)
                     var manual by remember { mutableStateOf("") }
                     OutlinedTextField(value = manual, onValueChange = { manual = it.filter { c -> c.isDigit() }.take(9) }, label = { Text("Session manuelle (vide = auto)") })
@@ -93,109 +141,6 @@ fun FxScreen(viewModel: FxViewModel, activity: MainActivity) {
                     Text("Les effets DSP personnalisés (8D, balance, normalisation) ne sont pas reliés au son externe.", fontSize = 12.sp)
                 }
             }
-            // === Preamp ===
-            SectionTitle("Préampli (non relié)")
-            SliderSection("Gain", settings.preampGainDb, -12f..12f,
-                "${"%.1f".format(settings.preampGainDb)} dB") { viewModel.updatePreamp(it) }
-
-            // === Balance ===
-            SectionTitle("Balance (non reliée)")
-            SliderSection("L ← → R", settings.balance, -1f..1f,
-                balanceLabel(settings.balance)) { viewModel.updateBalance(it) }
-
-            // === EQ ===
-            SectionTitle("Égaliseur")
-            for (b in 0 until FxSettings.BAND_COUNT) {
-                SliderSection(
-                    title = formatFreq(FxSettings.bandFrequency(b)),
-                    value = settings.eqBandGains[b],
-                    valueRange = -15f..15f,
-                    label = "${"%.1f".format(settings.eqBandGains[b])} dB",
-                    onValueChange = { viewModel.updateEqBand(b, it) }
-                )
-            }
-            TextButton(onClick = { viewModel.resetEq() }) { Text("Réinitialiser EQ") }
-
-            HorizontalDivider()
-
-            // === Tone ===
-            SectionTitle("Tonalité")
-            SliderSection("Graves", settings.bassGainDb, -12f..12f,
-                "${"%.1f".format(settings.bassGainDb)} dB") { viewModel.updateBass(it) }
-            SliderSection("Aigus", settings.trebleGainDb, -12f..12f,
-                "${"%.1f".format(settings.trebleGainDb)} dB") { viewModel.updateTreble(it) }
-
-            HorizontalDivider()
-
-            // === AI Enhance ===
-            SectionTitle("AI Enhance")
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Enhance", fontSize = 14.sp)
-                    Text("Adaptive loudness & clarity boost", fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Switch(checked = settings.enhanceEnabled, onCheckedChange = { viewModel.toggleEnhance() })
-            }
-
-            // === Auto-normalize ===
-            SectionTitle("Auto-normalize")
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Normalize to −14 LUFS", fontSize = 14.sp)
-                    Text("Consistent volume across tracks", fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Switch(checked = settings.autoNormalize, onCheckedChange = { viewModel.toggleAutoNormalize() })
-            }
-
-            HorizontalDivider()
-
-            // === Spatial ===
-            SectionTitle("3D / 8D Spatial")
-            val modes = listOf(
-                SpatialProcessor.MODE_OFF to "Off",
-                SpatialProcessor.MODE_3D to "3D",
-                SpatialProcessor.MODE_8D to "8D",
-                SpatialProcessor.MODE_3D_8D to "3D + 8D",
-                SpatialProcessor.MODE_SURROUND to "Surround",
-            )
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                modes.forEachIndexed { index, (mode, label) ->
-                    SegmentedButton(
-                        shape = SegmentedButtonDefaults.itemShape(index, modes.size),
-                        onClick = { viewModel.setSpatialMode(mode) },
-                        selected = settings.spatialMode == mode,
-                        label = { Text(label, fontSize = 11.sp) }
-                    )
-                }
-            }
-            if (settings.spatialMode != SpatialProcessor.MODE_OFF) {
-                SliderSection("Width", settings.spatialWidth, 0f..1f,
-                    "${"%.0f".format(settings.spatialWidth * 100)}%") { viewModel.updateSpatialWidth(it) }
-                SliderSection("Rotation", settings.spatialRotation, 4f..60f,
-                    "${"%.1f".format(settings.spatialRotation)}s") { viewModel.updateSpatialRotation(it) }
-                SliderSection("Pan Depth", settings.spatialPanDepth, 0.1f..1f,
-                    "${"%.0f".format(settings.spatialPanDepth * 100)}%") { viewModel.updateSpatialPanDepth(it) }
-            }
-
-            HorizontalDivider()
-
-            // === Reverb ===
-            SectionTitle("Réverbération")
-            SliderSection("Mix", settings.reverbMix, 0f..1f,
-                "${"%.0f".format(settings.reverbMix * 100)}%") { viewModel.updateReverbMix(it) }
-            SliderSection("Taille de pièce", settings.reverbRoomSize, 0f..1f,
-                "${"%.0f".format(settings.reverbRoomSize * 100)}%") { viewModel.updateReverbRoom(it) }
-
             Spacer(modifier = Modifier.height(32.dp))
         }
     }

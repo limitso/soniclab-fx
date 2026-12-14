@@ -51,6 +51,20 @@ class FxViewModel(application: Application) : AndroidViewModel(application) {
         gains[band] = gainDb.coerceIn(-15f, 15f)
         applySettings(_settings.value.copy(eqBandGains = gains))
     }
+    fun applyPreset(points: List<Pair<Float, Float>>) {
+        if (points.isEmpty()) return
+        val gains = FloatArray(FxSettings.BAND_COUNT) { i ->
+            points.minByOrNull { kotlin.math.abs(kotlin.math.ln(FxSettings.bandFrequency(i) / it.first)) }!!.second.coerceIn(-15f, 15f)
+        }
+        applySettings(_settings.value.copy(eqBandGains = gains))
+    }
+    fun savePreset() {
+        context.getSharedPreferences("soniclab_presets", 0).edit().putString("custom", _settings.value.eqBandGains.joinToString(",")).apply()
+    }
+    fun loadPreset() {
+        val gains = context.getSharedPreferences("soniclab_presets", 0).getString("custom", null)?.split(",")?.mapNotNull { it.toFloatOrNull() } ?: return
+        if (gains.size == FxSettings.BAND_COUNT) applySettings(_settings.value.copy(eqBandGains = gains.toFloatArray()))
+    }
     fun resetEq() = applySettings(_settings.value.copy(eqBandGains = FloatArray(FxSettings.BAND_COUNT)))
     fun updateBass(gainDb: Float) = applySettings(_settings.value.copy(bassGainDb = gainDb.coerceIn(-12f, 12f)))
     fun updateTreble(gainDb: Float) = applySettings(_settings.value.copy(trebleGainDb = gainDb.coerceIn(-12f, 12f)))
