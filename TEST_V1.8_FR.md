@@ -12,7 +12,8 @@ Elle ne modifie ni Spotify ni le DSP système. Les nouveautés sont dans
    en recalculant puis en écoutant chaque rendu. Les angles ne bougent pas.
    Garde un niveau confortable comparable sans rehausser le volume.
 4. **Aléatoire 3D** tient la source à une position puis en choisit une autre,
-   sans parcourir les positions intermédiaires. Le fondu court évite le clic.
+   sans parcourir les positions intermédiaires. En 1.8.1, le fondu de 450 ms
+   démarre et se termine en douceur, même à la vitesse la plus élevée.
 5. **Gauche / droite** alterne les gains des canaux stéréo, sans convolution,
    délai, modulation de distance ni filtre de hauteur. La vitesse et
    l'amplitude sont réglables. À 100 %, chaque oreille est isolée à son tour.

@@ -42,7 +42,20 @@ fun main(args: Array<String>) {
         seen += next
     }
     check(seen.size == 8)
+    val fade = BinauralRenderer.JUMP_FADE
+    check(engine.jumpMix(-1) == 0f && engine.jumpMix(0) == 0f)
+    check(engine.jumpMix(fade) == 1f && engine.jumpMix(fade + 1) == 1f)
+    check(abs(engine.jumpMix(fade / 2) - 0.5f) < 0.001f)
+    check(engine.jumpMix(1) < 1e-7f && 1f - engine.jumpMix(fade - 1) < 1e-7f)
+    var previousMix = -1f
+    for (i in 0..fade) {
+        val mix = engine.jumpMix(i)
+        check(mix >= previousMix)
+        previousMix = mix
+    }
+    repeat(80) { check(jumps.delayFrames(0.35) >= fade + BinauralRenderer.JUMP_MIN_HOLD) }
+
     val motion = engine.render(FloatArray(44100) { Random(it).nextFloat() * 0.2f },bank,BinauralMode.RANDOM,0.35,Random(42))
     check(motion.all { it.isFinite() })
-    println("OK : format KEMAR, inversion gauche/droite, hauteur distincte, ordre des canaux, panoramique sans mélange, positions aléatoires.")
+    println("OK : format KEMAR, inversion gauche/droite, hauteur distincte, ordre des canaux, panoramique sans mélange, positions aléatoires et transition progressive.")
 }

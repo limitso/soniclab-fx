@@ -15,7 +15,13 @@ internal object BinauralRenderer {
     const val RATE = 44100
     private const val TAPS = 128
     private const val BLOCK = 256
-    private const val JUMP_FADE = 1323 // 30 ms
+    internal const val JUMP_FADE = RATE * 450 / 1000
+    internal const val JUMP_MIN_HOLD = RATE * 150 / 1000
+    // Ease in and out while blending only the endpoints: no sweep through intermediate angles.
+    internal fun jumpMix(elapsed: Int): Float {
+        val t = (elapsed.toFloat() / JUMP_FADE).coerceIn(0f, 1f)
+        return t * t * (3f - 2f * t)
+    }
 
     internal data class Direction(val x: Double, val y: Double, val z: Double) {
         fun dot(d: Direction) = x * d.x + y * d.y + z * d.z
@@ -94,7 +100,7 @@ internal object BinauralRenderer {
             return current
         }
         fun delayFrames(seconds: Double): Int =
-            (RATE * seconds.coerceIn(0.35, 5.0) * random.nextDouble(0.7, 1.35)).roundToInt()
+            (RATE * seconds.coerceIn(0.35, 5.0) * random.nextDouble(0.7, 1.35)).roundToInt().coerceAtLeast(JUMP_FADE + JUMP_MIN_HOLD)
     }
 
     internal fun pan(left: FloatArray, right: FloatArray, interval: Double, depth: Float): FloatArray {
@@ -147,7 +153,7 @@ internal object BinauralRenderer {
             }
             for (i in base until min(base + BLOCK, frames)) {
                 val mix = if (moving) (i - base).toFloat() / BLOCK
-                    else ((i - fadeStart).toFloat() / JUMP_FADE).coerceIn(0f, 1f)
+                    else jumpMix(i - fadeStart)
                 val dry = mix == 1f || previous === target
                 var l = 0f
                 var r = 0f
