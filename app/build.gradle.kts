@@ -7,13 +7,14 @@ plugins {
 android {
     namespace = "com.soniclab.fx"
     compileSdk = 36
+    buildToolsVersion = "36.0.0"
 
     defaultConfig {
         applicationId = "com.soniclab.fx"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "1.7-alpha"
+        versionCode = 10
+        versionName = "1.8-alpha"
     }
 
     buildTypes {

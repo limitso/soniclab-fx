@@ -20,3 +20,15 @@ The app links the following third-party components:
 
 All third-party components are redistributed under their original permissive
 licenses. No modifications have been made to any third-party source code.
+
+## Binaural Lab 1.8
+
+The compact KEMAR dataset is a byte-for-byte copy of
+`frontend/assets/mit-kemar.bhrtf` in
+[Binaural HRTF Explorer](https://github.com/sanduuz/hrtf-explorer) revision
+`3b1db39683e002b5f88933b055dcbfe312b9a6de`. The Kotlin renderer independently
+implements the documented default three-neighbor interpolation. The Explorer
+MIT notice is bundled in `app/src/main/assets/HRTF-EXPLORER-LICENSE.txt`.
+
+Compact KEMAR HRIRs: Bill Gardner and Keith Martin, MIT Media Laboratory, 1994.
+[Original dataset and attribution](https://sound.media.mit.edu/resources/KEMAR.html).

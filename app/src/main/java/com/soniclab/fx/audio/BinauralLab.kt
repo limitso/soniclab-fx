@@ -10,20 +10,11 @@ import kotlin.math.*
 
 /** Offline mono point-source rendering using measured MIT KEMAR HRIRs. */
 object BinauralLab {
-    private const val RATE = 44100
+    private const val RATE = BinauralRenderer.RATE
     private const val MAX_SECONDS = 30
-    private data class Hrir(val x: Double, val y: Double, val z: Double, val l: FloatArray, val r: FloatArray)
-    private fun load(context: Context): List<Hrir> {
-        val b = ByteBuffer.wrap(context.assets.open("kemar.bin").use { it.readBytes() }).order(ByteOrder.LITTLE_ENDIAN)
-        val n = b.int; val taps = b.int
-        require(n == 710 && taps == 512)
-        val coords = Array(n) { doubleArrayOf(b.float.toDouble()*PI/180, b.float.toDouble()*PI/180) }
-        return List(n) { i ->
-            val (a,e) = coords[i]
-            Hrir(cos(e)*cos(a), cos(e)*sin(a), sin(e), FloatArray(taps){b.float}, FloatArray(taps){b.float})
-        }
-    }
-    private fun wav(context: Context, uri: Uri): FloatArray {
+    private data class Stereo(val left: FloatArray, val right: FloatArray)
+
+    private fun wav(context: Context, uri: Uri): Stereo {
         val tmp = File.createTempFile("lab-input", ".wav", context.cacheDir)
         try {
             context.contentResolver.openInputStream(uri)!!.use { input -> tmp.outputStream().use { out ->
@@ -44,38 +35,46 @@ object BinauralLab {
                 }
                 require(format==1 && bits==16 && channels in 1..2 && rate in 8000..96000 && size>0) { "WAV PCM 16 bits mono/stéréo requis" }
                 val frames=min(size/(channels*2),rate.toLong()*MAX_SECONDS).toInt(); require(frames>1)
-                f.seek(start); val mono=FloatArray(frames){ var s=0; repeat(channels){s+=java.lang.Short.reverseBytes(f.readShort()).toInt()}; s/(32768f*channels) }
-                return FloatArray((frames.toLong()*RATE/rate).toInt()) { i -> val p=i.toDouble()*rate/RATE; val j=p.toInt().coerceAtMost(frames-1); val frac=(p-j).toFloat(); mono[j]*(1-frac)+mono[min(j+1,frames-1)]*frac }
+                f.seek(start)
+                fun pcm() = java.lang.Short.reverseBytes(f.readShort()) / 32768f
+                val left = FloatArray(frames)
+                val right = if (channels == 1) left else FloatArray(frames)
+                for (i in 0 until frames) {
+                    left[i] = pcm()
+                    if (channels == 2) right[i] = pcm()
+                }
+                fun resample(input: FloatArray): FloatArray {
+                    if (rate == RATE) return input
+                    return FloatArray((frames.toLong() * RATE / rate).toInt()) { i ->
+                        val p = i.toDouble() * rate / RATE
+                        val j = p.toInt().coerceAtMost(frames - 1)
+                        val frac = (p - j).toFloat()
+                        input[j] * (1 - frac) + input[min(j + 1, frames - 1)] * frac
+                    }
+                }
+                val converted = resample(left)
+                return Stereo(converted, if (channels == 1) converted else resample(right))
             }
         } finally { tmp.delete() }
     }
-    fun render(context: Context, uri: Uri, mode: Int, progress: (Int)->Unit): File {
-        val input=wav(context,uri); val bank=load(context); val taps=512; val block=512
-        val output=FloatArray((input.size+taps-1)*2)
-        var previous=bank.first(); var peak=0f
-        for (base in 0 until output.size/2 step block) {
-            if(Thread.currentThread().isInterrupted) throw InterruptedException()
-            val t=base.toDouble()/RATE
-            val az=if(mode==0) 0.0 else 2*PI*t/12
-            val el=when(mode){0-> PI/180*(25+60*sin(2*PI*t/8)); 2-> PI/180*(25+60*sin(2*PI*t/9)); else->0.0}
-            val x=cos(el)*cos(az); val y=cos(el)*sin(az); val z=sin(el)
-            val target=bank.maxByOrNull{it.x*x+it.y*y+it.z*z}!!
-            if(base==0) previous=target
-            val distance=if(mode==2) (1.0/(1.5+0.5*sin(2*PI*t/7))).toFloat() else 1f
-            for (i in base until min(base+block,output.size/2)) {
-                val mix=(i-base).toFloat()/block; var l=0f; var r=0f
-                for(k in max(0,i-input.size+1)..min(taps-1,i)) {
-                    val s=input[i-k]; l+=s*(previous.l[k]+mix*(target.l[k]-previous.l[k])); r+=s*(previous.r[k]+mix*(target.r[k]-previous.r[k]))
-                }
-                output[2*i]=l*distance; output[2*i+1]=r*distance; peak=max(peak,max(abs(l*distance),abs(r*distance)))
+    fun render(context: Context, uri: Uri, mode: BinauralMode, interval: Double, depth: Float): File {
+        val input = wav(context, uri)
+        val output = if (mode == BinauralMode.PAN) {
+            BinauralRenderer.pan(input.left, input.right, interval, depth)
+        } else {
+            val mono = if (input.left === input.right) input.left else
+                FloatArray(input.left.size) { (input.left[it] + input.right[it]) * 0.5f }
+            val bank = context.assets.open("explorer-kemar.bhrtf").use {
+                BinauralRenderer.decode(it.readBytes())
             }
-            previous=target
-            if(base%(block*32)==0) progress((base.toLong()*100/(output.size/2)).toInt())
+            BinauralRenderer.render(mono, bank, mode, interval)
         }
+        var peak = 0f
+        for (sample in output) peak = max(peak, abs(sample))
         val scale=min(1f,0.85f/max(peak,0.00001f)); val file=File.createTempFile("binaural-", ".wav",context.cacheDir)
         val header=ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
         header.put("RIFF".toByteArray()).putInt(36+output.size*2).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1).putShort(2).putInt(RATE).putInt(RATE*4).putShort(4).putShort(16).put("data".toByteArray()).putInt(output.size*2)
         file.outputStream().buffered().use { out -> out.write(header.array()); val b=ByteBuffer.allocate(8192).order(ByteOrder.LITTLE_ENDIAN); for(s in output){if(b.remaining()<2){out.write(b.array(),0,b.position());b.clear()};b.putShort((s*scale*32767).toInt().coerceIn(-32768,32767).toShort())};out.write(b.array(),0,b.position()) }
-        progress(100); return file
+        return file
     }
 }
