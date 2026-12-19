@@ -2,7 +2,7 @@
 
 Cette version part du commit 664077bf6121ed3678502a4c9caec52e2ae34c42.
 Elle ne modifie ni Spotify ni le DSP système. Les nouveautés sont dans
-**Binaural Lab**.
+**Audio local → Binaural Lab**.
 
 1. Avec tes Sony, mets Spotify en pause et désactive les autres effets.
 2. Charge le même WAV PCM 16 bits, de préférence mono, que dans le

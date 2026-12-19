@@ -13,8 +13,8 @@ android {
         applicationId = "com.soniclab.fx"
         minSdk = 26
         targetSdk = 36
-        versionCode = 11
-        versionName = "1.8.1-alpha"
+        versionCode = 12
+        versionName = "1.8.2-alpha"
     }
 
     buildTypes {

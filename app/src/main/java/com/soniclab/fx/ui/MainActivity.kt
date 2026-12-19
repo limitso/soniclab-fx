@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -60,23 +61,38 @@ class MainActivity : ComponentActivity() {
 fun FxScreen(viewModel: FxViewModel, activity: MainActivity) {
     val settings by viewModel.settings.collectAsState()
     val status by viewModel.status.collectAsState()
+    var selectedTab by rememberSaveable { mutableStateOf(0) }
+    val effectsScroll = rememberScrollState()
+    val localScroll = rememberScrollState()
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("SonicLab FX 1.7 Alpha", fontWeight = FontWeight.Bold) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
-            )
+            Column {
+                TopAppBar(
+                    title = { Text("SonicLab FX", fontWeight = FontWeight.Bold) },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
+                )
+                TabRow(selectedTabIndex = selectedTab) {
+                    Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 },
+                        text = { Text("Effets système") })
+                    Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 },
+                        text = { Text("Audio local") })
+                }
+            }
         }
     ) { padding ->
         Column(
             modifier = Modifier
                 .padding(padding)
                 .padding(horizontal = 16.dp)
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(if (selectedTab == 0) effectsScroll else localScroll),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            BinauralPanel()
+            if (selectedTab == 1) {
+                Spacer(Modifier.height(4.dp))
+                BinauralPanel()
+                return@Column
+            }
             // Status & Toggle
             StatusCard(status, settings.enabled, viewModel, activity)
 
