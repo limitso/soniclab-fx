@@ -1,8 +1,18 @@
 # SonicLab FX 1.8 alpha : test sur WAV
 
-Cette version part du commit 664077bf6121ed3678502a4c9caec52e2ae34c42.
-Elle ne modifie ni Spotify ni le DSP système. Les nouveautés sont dans
-**Audio local → Binaural Lab**.
+La version **1.8.4 alpha** réunit deux usages dans le même APK :
+
+- **Effets système → Mouvement stéréo** : lance Spotify sur le téléphone,
+  active SonicLab et le mouvement automatique, puis sélectionne **Gauche /
+  droite (pur)** ou **Aléatoire fluide (stéréo)**. Pour un premier essai,
+  règle l’amplitude à 100 %. L’aléatoire choisit des positions de gauche à
+  droite, les tient puis les rejoint progressivement, sans orbite. Ces deux
+  modes changent seulement les gains gauche/droite, sans hauteur ni
+  avant/arrière. Ils nécessitent une session stéréo contrôlable par Android.
+- **Fichiers audio → Binaural Lab** : le rendu avec de la hauteur (et
+  l’aléatoire 3D) se fait sur un fichier WAV PCM 16 bits, pas sur Spotify.
+
+### Tester le binaural
 
 1. Avec tes Sony, mets Spotify en pause et désactive les autres effets.
 2. Charge le même WAV PCM 16 bits, de préférence mono, que dans le

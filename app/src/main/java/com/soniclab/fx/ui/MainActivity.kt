@@ -76,7 +76,7 @@ fun FxScreen(viewModel: FxViewModel, activity: MainActivity) {
                     Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 },
                         text = { Text("Effets système") })
                     Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 },
-                        text = { Text("Audio local") })
+                        text = { Text("Fichiers audio") })
                 }
             }
         }
@@ -90,31 +90,42 @@ fun FxScreen(viewModel: FxViewModel, activity: MainActivity) {
         ) {
             if (selectedTab == 1) {
                 Spacer(Modifier.height(4.dp))
+                Text("Le binaural avec hauteur et profondeur se fait ici, à partir d’un fichier WAV. Pour Spotify, utilise l’onglet Effets système.", fontSize = 13.sp)
                 BinauralPanel()
                 return@Column
             }
+            Spacer(Modifier.height(4.dp))
+            Text("Spotify et autres apps", fontWeight = FontWeight.Bold)
+            Text("Lance la musique dans ton app, puis active SonicLab ici. Ces effets dépendent d’Android et n’utilisent pas le binaural des fichiers audio.", fontSize = 13.sp)
             // Status & Toggle
             StatusCard(status, settings.enabled, viewModel, activity)
 
             val bands by Diagnostics.bands.collectAsState()
             val reportNow by Diagnostics.report.collectAsState()
             Text(if (reportNow.contains("Sessions Spotify actives : [") && !reportNow.contains("Sessions Spotify actives : []")) "Spotify détecté" else "En attente de session audio", color = MaterialTheme.colorScheme.primary)
-            SectionTitle("3D Motion · expérimental")
+            SectionTitle("Mouvement stéréo")
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) motion@{
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Mouvement automatique", Modifier.weight(1f))
                         Switch(checked = settings.spatial8d, onCheckedChange = { viewModel.toggleOrbit() })
                     }
-                    val stereoOnly = settings.motionMode == FxSettings.MOTION_STEREO_ALTERNATE
-                    Text(if (stereoOnly)
-                        "Balance automatique sans hauteur ni distance. Démarre la musique, puis active le mouvement automatique. Nécessite une session stéréo contrôlable par Android."
-                    else "Rotation stéréo et indices spectraux avant/arrière expérimentaux. Casque stéréo recommandé. Pas de HRTF réelle.", fontSize = 12.sp)
-                    SliderSection("Durée du cycle", settings.spatialRotation.coerceIn(4f,60f), 4f..60f, "${settings.spatialRotation.toInt()} s", "Rapide ← → Lent : durée d'un aller-retour complet.") { viewModel.updateSpatialRotation(it) }
+                    val randomStereo = settings.motionMode == FxSettings.MOTION_STEREO_RANDOM
+                    val stereoOnly = randomStereo || settings.motionMode == FxSettings.MOTION_STEREO_ALTERNATE
+                    Text(when {
+                        randomStereo -> "Positions stéréo imprévisibles, avec des transitions douces et sans orbite. Pas de hauteur ni d’avant/arrière."
+                        stereoOnly -> "Alterne uniquement entre l’oreille gauche et la droite, sans hauteur ni distance."
+                        else -> "Rotation stéréo et indices avant/arrière expérimentaux. Pour la hauteur binaurale, utilise Fichiers audio."
+                    }, fontSize = 12.sp)
+                    if (randomStereo) {
+                        SliderSection("Cadence", settings.randomCadence.coerceIn(1f,6f), 1f..6f, "${settings.randomCadence.toInt()} s", "Rapide ← → Lent : varie le temps passé à chaque position.") { viewModel.setRandomCadence(it) }
+                    } else {
+                        SliderSection("Durée du cycle", settings.spatialRotation.coerceIn(4f,60f), 4f..60f, "${settings.spatialRotation.toInt()} s", "Rapide ← → Lent : durée d’un aller-retour complet.") { viewModel.updateSpatialRotation(it) }
+                    }
                     SliderSection("Amplitude", settings.spatialPanDepth.coerceIn(0f,1f), 0f..1f, "${(settings.spatialPanDepth*100).toInt()} %", "Discret ← → Prononcé : écart de volume entre les oreilles.") { viewModel.updateSpatialPanDepth(it) }
                     if (!stereoOnly) SliderSection("Immersion", settings.orbitImmersion, 0f..1f, "${(settings.orbitImmersion*100).toInt()} %", "0 % : balance seule. 100 % : aigus atténués derrière et dans l’oreille éloignée, profondeur renforcée.") { viewModel.updateOrbitImmersion(it) }
                     Text("Trajectoire", fontWeight = FontWeight.Bold)
-                    listOf("8D Classic", "Spirale", "Vague", "Immersion libre", "Variations douces", "Personnalisé", "Gauche / droite (pur)").forEachIndexed { index, name ->
+                    listOf("8D Classic", "Spirale", "Vague", "Immersion libre", "Variations douces", "Personnalisé", "Gauche / droite (pur)", "Aléatoire fluide (stéréo)").forEachIndexed { index, name ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(selected = settings.motionMode == index, onClick = { viewModel.setMotionMode(index) })
                             Text(name)
@@ -128,7 +139,7 @@ fun FxScreen(viewModel: FxViewModel, activity: MainActivity) {
                         SliderSection("Fluidité", settings.motionSmooth, 0f..1f, "${(settings.motionSmooth*100).toInt()} %", "Lissage des changements de distance et hauteur.") { viewModel.setMotionSmooth(it) }
                     }
                     if (stereoOnly) return@motion
-                    Text("Elevation Lab", fontWeight = FontWeight.Bold)
+                    Text("Test vertical Android · expérimental", fontWeight = FontWeight.Bold)
                     Text("Test isolé : rotation, balance et distance neutralisées. Le test reste temporaire.", fontSize = 12.sp)
                     listOf("Trajectoire normale", "Haut", "Centre", "Bas", "Oscillation verticale").forEachIndexed { i, name ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -209,7 +220,7 @@ fun FxScreen(viewModel: FxViewModel, activity: MainActivity) {
             val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
             if (showDiagnostic) Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
-                    Text("Diagnostic V1.6.1", fontWeight = FontWeight.Bold)
+                    Text("Diagnostic des effets système", fontWeight = FontWeight.Bold)
                     Text(report, fontSize = 12.sp)
                     var manual by remember { mutableStateOf("") }
                     OutlinedTextField(value = manual, onValueChange = { manual = it.filter { c -> c.isDigit() }.take(9) }, label = { Text("Session manuelle (vide = auto)") })

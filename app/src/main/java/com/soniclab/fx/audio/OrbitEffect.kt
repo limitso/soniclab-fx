@@ -25,23 +25,25 @@ class OrbitEffect {
     private var distance = 0f
     private var height = 0f
     private var last = 0L
-    private var wasStereoAlternation = false
+    private var wasGainOnly = false
+    private var wasRandom = false
+    private val randomMotion = RandomStereoMotion()
     fun update(ids: Set<Int>, s: FxSettings) {
-        val stereoOnly = s.stereoAlternation
-        if (stereoOnly != wasStereoAlternation) {
-            clear() // Remove any configured spatial filters before switching modes.
-            wasStereoAlternation = stereoOnly
-        }
+        val stereoOnly = s.stereoGainOnly
+        if (stereoOnly != wasGainOnly) clear() // Drop any spatial filters when switching engines.
+        if (s.randomStereo != wasRandom) randomMotion.reset()
+        wasGainOnly = stereoOnly
+        wasRandom = s.randomStereo
         val wanted = if (s.enabled && (s.spatial8d || s.elevationTest != 0 || abs(s.balance) > 0.001f)) ids.filter { it > 0 }.toSet() else emptySet()
         (effects.keys - wanted).forEach { remove(it) }
         failures.keys.retainAll(wanted)
         filterErrors.keys.retainAll(wanted)
         filterApplied.keys.retainAll(wanted)
-        if (wanted.isEmpty()) { last = 0; phase = 0.0; distancePhase = 0.0; heightPhase = 0.0; distance = 0f; height = 0f; _position.value = Triple(0f,0f,0f); _angle.value = 0f; return }
+        if (wanted.isEmpty()) { randomMotion.reset(); last = 0; phase = 0.0; distancePhase = 0.0; heightPhase = 0.0; distance = 0f; height = 0f; _position.value = Triple(0f,0f,0f); _angle.value = 0f; return }
         val now = SystemClock.elapsedRealtime()
         val dt = if (last == 0L) 0.0 else (now-last).coerceIn(0L, 200L)/1000.0
         last = now
-        if (s.spatial8d) phase = (phase + dt * 2 * PI / s.spatialRotation.coerceIn(4f,60f) * if (s.orbitReverse) -1 else 1) % (2*PI)
+        if (s.spatial8d && !s.randomStereo) phase = (phase + dt * 2 * PI / s.spatialRotation.coerceIn(4f,60f) * if (s.orbitReverse) -1 else 1) % (2*PI)
         _angle.value = (((phase * 180 / PI) % 360 + 360) % 360).toFloat()
         val immersion = if (s.spatial8d && !stereoOnly) s.orbitImmersion.coerceIn(0f,1f) else 0f
         if (s.spatial8d || s.elevationTest != 0) {
@@ -69,7 +71,13 @@ class OrbitEffect {
         val pan = if (testing) 0f else (s.balance + if (s.spatial8d) sin(phase).toFloat()*s.spatialPanDepth else 0f).coerceIn(-1f,1f)
         val left = (20 * log10(sqrt((1-pan.toDouble()).coerceIn(0.0001,1.0)))).toFloat()
         val right = (20 * log10(sqrt((1+pan.toDouble()).coerceIn(0.0001,1.0)))).toFloat()
-        val stereoGains = if (stereoOnly) StereoAlternation.gains(phase, s.spatialPanDepth) else null
+        val stereoGains = when {
+            s.randomStereo -> randomMotion.gains(randomMotion.position(dt, s.randomCadence), s.spatialPanDepth)
+            s.stereoAlternation -> StereoAlternation.gains(phase, s.spatialPanDepth)
+            else -> null
+        }
+        val leftGain = stereoGains?.first ?: (left - 2f * rear - distanceLoss).coerceAtLeast(-30f)
+        val rightGain = stereoGains?.second ?: (right - 2f * rear - distanceLoss).coerceAtLeast(-30f)
         for (id in wanted) {
             if (id in failures) continue
             var step = "initialisation"
@@ -91,10 +99,10 @@ class OrbitEffect {
                 check(fx.hasControl()) { "Contrôle refusé" }
                 step = "activation"
                 if (!fx.enabled) fx.enabled = true
-                step = "gain gauche $left dB"
-                fx.setInputGainbyChannel(0, stereoGains?.first ?: (left - 2f * rear - distanceLoss).coerceAtLeast(-30f))
-                step = "gain droit $right dB"
-                fx.setInputGainbyChannel(1, stereoGains?.second ?: (right - 2f * rear - distanceLoss).coerceAtLeast(-30f))
+                step = "gain gauche $leftGain dB"
+                fx.setInputGainbyChannel(0, leftGain)
+                step = "gain droit $rightGain dB"
+                fx.setInputGainbyChannel(1, rightGain)
                 // Keep the proven gain engine alive even if spectral processing fails.
                 if (!stereoOnly && id !in filterErrors && (testing || immersion > 0f || filterApplied[id] == true)) {
                     try {
@@ -136,9 +144,13 @@ class OrbitEffect {
         }
     }
     private fun remove(id: Int) { effects.remove(id)?.let { fx -> runCatching { fx.enabled = false }; runCatching { fx.release() } } }
-    fun clear() { effects.keys.toList().forEach { remove(it) }; failures.clear(); filterErrors.clear(); filterApplied.clear(); last = 0; phase = 0.0; distancePhase = 0.0; heightPhase = 0.0; distance = 0f; height = 0f; _position.value = Triple(0f,0f,0f); _angle.value = 0f }
+    fun clear() { randomMotion.reset(); effects.keys.toList().forEach { remove(it) }; failures.clear(); filterErrors.clear(); filterApplied.clear(); requestedBands.clear(); last = 0; phase = 0.0; distancePhase = 0.0; heightPhase = 0.0; distance = 0f; height = 0f; _position.value = Triple(0f,0f,0f); _angle.value = 0f }
     fun report(): String = buildString {
-        append(if (wasStereoAlternation) "Gauche / droite (gain uniquement) : " else "8D / balance (expérimental) : ")
+        append(when {
+            wasRandom -> "Aléatoire stéréo (gain uniquement) : "
+            wasGainOnly -> "Gauche / droite (gain uniquement) : "
+            else -> "8D / balance (expérimental) : "
+        })
         if (effects.isEmpty()) append("aucun moteur actif")
         effects.forEach { (id, fx) -> append(runCatching { "\nSession $id : canaux=${fx.channelCount}, actif=${fx.enabled}, contrôle=${fx.hasControl()}, G=${fx.getInputGainByChannelIndex(0)} dB, D=${fx.getInputGainByChannelIndex(1)} dB" }.getOrElse { it.toString() }) }
         append("\n3D Motion : angle=${_angle.value}, distance=$distance, elevation=$height")

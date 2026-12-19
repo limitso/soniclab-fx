@@ -64,5 +64,22 @@ fun main(args: Array<String>) {
     check(secondLeft == firstRight && secondRight == firstLeft)
     check(abs(midLeft - midRight) < 0.001f)
     check((0..100).all { StereoAlternation.gains(it * 0.1, 1f).let { (l, r) -> l <= 0f && r <= 0f } })
+    val randomPan = RandomStereoMotion(Random(12))
+    val sameSeed = RandomStereoMotion(Random(12))
+    val positions = (0 until 4000).map {
+        val position = randomPan.position(0.05, 2f)
+        check(position == sameSeed.position(0.05, 2f))
+        position
+    }
+    check(positions.all { it in -1.0..1.0 })
+    check(positions.min() == -1.0 && positions.max() == 1.0)
+    check(positions.zipWithNext().all { (a, b) -> abs(a - b) < 0.24 }) // Android tick: no abrupt gain target jumps.
+    check(positions.zipWithNext().count { (a, b) -> a == b } > 800) // Distinct held positions.
+    check(positions.windowed(3).any { (a, b, c) -> a > b && b == c })
+    check(positions.windowed(3).any { (a, b, c) -> a < b && b == c })
+    check((0..20).all { randomPan.gains(-1.0 + it * 0.1, 1f).let { (l, r) -> l in -30.01f..0f && r in -30.01f..0f } })
+    check(randomPan.gains(0.6, 0f) == (0f to 0f))
+    randomPan.reset()
+    check(randomPan.position(0.0, 2f) == 0.0)
     println("OK : format KEMAR, inversion gauche/droite, hauteur distincte, ordre des canaux, panoramique sans mélange, positions aléatoires et transition progressive.")
 }

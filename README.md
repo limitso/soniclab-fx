@@ -1,10 +1,13 @@
 # SonicLab FX
 
-System-wide equalizer and audio effects for Android. Works on top of every app — YouTube, Spotify, games, anything that plays sound.
+Equalizer, stereo effects, and local binaural rendering for Android. System effects depend on whether Android allows SonicLab to control the active audio session.
 
 ## What it does
 
-SonicLab FX hooks into Android's audio output (session 0) and processes all audio before it hits your speakers or headphones. EQ, bass boost, reverb, limiter — applied globally, not just inside one app.
+- **Effets système**: apply Android audio effects to compatible sessions, such as Spotify. These include pure left/right alternation and smooth, non-orbital random stereo motion. Neither mode provides binaural height or front/back.
+- **Fichiers audio**: render up to 30 seconds of a local PCM 16-bit WAV with measured KEMAR binaural filters (including above/below and 3D random positions), independently of Spotify.
+
+See [the French listening guide](TEST_V1.8_FR.md).
 
 ## Features
 

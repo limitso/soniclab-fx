@@ -34,12 +34,17 @@ data class FxSettings(
     val elevationProfile: Int = 0,
     val elevationStrength: Float = 0.75f,
     val motionSmooth: Float = 0.65f,
+    val randomCadence: Float = 2f,
 
 ) {
     val stereoAlternation: Boolean get() = spatial8d && motionMode == MOTION_STEREO_ALTERNATE
 
+    val randomStereo: Boolean get() = spatial8d && motionMode == MOTION_STEREO_RANDOM
+    val stereoGainOnly: Boolean get() = stereoAlternation || randomStereo
+
     companion object {
         const val MOTION_STEREO_ALTERNATE = 6
+        const val MOTION_STEREO_RANDOM = 7
         const val BAND_COUNT = 10
         private const val PREFS_NAME = "soniclab_fx_settings"
         private val BAND_FREQS = floatArrayOf(
@@ -79,6 +84,7 @@ data class FxSettings(
                 elevationProfile = p.getInt("elevationProfile", 0),
                 elevationStrength = p.getFloat("elevationStrength", 0.75f),
                 motionSmooth = p.getFloat("motionSmooth", 0.65f),
+                randomCadence = p.getFloat("randomCadence", 2f),
 
             )
         }
@@ -116,6 +122,7 @@ data class FxSettings(
             putInt("elevationProfile", elevationProfile)
             putFloat("elevationStrength", elevationStrength)
             putFloat("motionSmooth", motionSmooth)
+            putFloat("randomCadence", randomCadence)
 
             apply()
         }

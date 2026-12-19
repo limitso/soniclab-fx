@@ -91,6 +91,7 @@ class FxViewModel(application: Application) : AndroidViewModel(application) {
     fun setMotionHeight(v: Float) = applySettings(_settings.value.copy(motionHeight = v))
     fun setDistancePeriod(v: Float) = applySettings(_settings.value.copy(distancePeriod = v))
     fun setHeightPeriod(v: Float) = applySettings(_settings.value.copy(heightPeriod = v))
+    fun setRandomCadence(v: Float) = applySettings(_settings.value.copy(randomCadence = v.coerceIn(1f, 6f)))
     fun setMotionSmooth(v: Float) = applySettings(_settings.value.copy(motionSmooth = v))
     fun toggleOrbit() = applySettings(_settings.value.copy(spatial8d = !_settings.value.spatial8d))
     fun toggleOrbitDirection() = applySettings(_settings.value.copy(orbitReverse = !_settings.value.orbitReverse))
