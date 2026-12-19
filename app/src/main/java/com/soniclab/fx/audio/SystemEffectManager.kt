@@ -97,7 +97,7 @@ class SystemEffectManager {
         // Virtualizer
         effects.virtualizer?.let { vz ->
             try {
-                val strength = if (settings.spatial3d) {
+                val strength = if (settings.spatial3d && !settings.stereoAlternation) {
                     (settings.spatialWidth * 1000).toInt().coerceIn(0, 1000)
                 } else 0
                 vz.setStrength(strength.toShort())
@@ -110,7 +110,7 @@ class SystemEffectManager {
         // Reverb
         effects.reverb?.let { rv ->
             try {
-                if (settings.reverbMix > 0f) {
+                if (settings.reverbMix > 0f && !settings.stereoAlternation) {
                     val preset = when {
                         settings.reverbRoomSize < 0.3f -> PresetReverb.PRESET_SMALLROOM
                         settings.reverbRoomSize < 0.6f -> PresetReverb.PRESET_MEDIUMROOM

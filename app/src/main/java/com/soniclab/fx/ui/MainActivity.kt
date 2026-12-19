@@ -101,29 +101,33 @@ fun FxScreen(viewModel: FxViewModel, activity: MainActivity) {
             Text(if (reportNow.contains("Sessions Spotify actives : [") && !reportNow.contains("Sessions Spotify actives : []")) "Spotify détecté" else "En attente de session audio", color = MaterialTheme.colorScheme.primary)
             SectionTitle("3D Motion · expérimental")
             Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
+                Column(Modifier.padding(12.dp)) motion@{
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Mouvement automatique", Modifier.weight(1f))
                         Switch(checked = settings.spatial8d, onCheckedChange = { viewModel.toggleOrbit() })
                     }
-                    Text("Rotation stéréo et indices spectraux avant/arrière expérimentaux. Casque stéréo recommandé. Pas de HRTF réelle.", fontSize = 12.sp)
+                    val stereoOnly = settings.motionMode == FxSettings.MOTION_STEREO_ALTERNATE
+                    Text(if (stereoOnly)
+                        "Balance automatique sans hauteur ni distance. Démarre la musique, puis active le mouvement automatique. Nécessite une session stéréo contrôlable par Android."
+                    else "Rotation stéréo et indices spectraux avant/arrière expérimentaux. Casque stéréo recommandé. Pas de HRTF réelle.", fontSize = 12.sp)
                     SliderSection("Durée du cycle", settings.spatialRotation.coerceIn(4f,60f), 4f..60f, "${settings.spatialRotation.toInt()} s", "Rapide ← → Lent : durée d'un aller-retour complet.") { viewModel.updateSpatialRotation(it) }
                     SliderSection("Amplitude", settings.spatialPanDepth.coerceIn(0f,1f), 0f..1f, "${(settings.spatialPanDepth*100).toInt()} %", "Discret ← → Prononcé : écart de volume entre les oreilles.") { viewModel.updateSpatialPanDepth(it) }
-                    SliderSection("Immersion", settings.orbitImmersion, 0f..1f, "${(settings.orbitImmersion*100).toInt()} %", "0 % : balance seule. 100 % : aigus atténués derrière et dans l’oreille éloignée, profondeur renforcée.") { viewModel.updateOrbitImmersion(it) }
+                    if (!stereoOnly) SliderSection("Immersion", settings.orbitImmersion, 0f..1f, "${(settings.orbitImmersion*100).toInt()} %", "0 % : balance seule. 100 % : aigus atténués derrière et dans l’oreille éloignée, profondeur renforcée.") { viewModel.updateOrbitImmersion(it) }
                     Text("Trajectoire", fontWeight = FontWeight.Bold)
-                    listOf("8D Classic", "Spirale", "Vague", "Immersion libre", "Variations douces", "Personnalisé").forEachIndexed { index, name ->
+                    listOf("8D Classic", "Spirale", "Vague", "Immersion libre", "Variations douces", "Personnalisé", "Gauche / droite (pur)").forEachIndexed { index, name ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(selected = settings.motionMode == index, onClick = { viewModel.setMotionMode(index) })
                             Text(name)
                         }
                     }
-                    if (settings.motionMode != 0) {
+                    if (!stereoOnly && settings.motionMode != 0) {
                         SliderSection("Distance", settings.motionDistance, 0f..1f, "${(settings.motionDistance*100).toInt()} %", "0 : fixe. 100 : éloignement marqué.") { viewModel.setMotionDistance(it) }
                         SliderSection("Cycle de distance", settings.distancePeriod, 4f..90f, "${settings.distancePeriod.toInt()} s", "Durée du rapprochement et éloignement.") { viewModel.setDistancePeriod(it) }
                         SliderSection("Élévation", settings.motionHeight, 0f..1f, "${(settings.motionHeight*100).toInt()} %", "Simulation verticale par filtres, non binaurale.") { viewModel.setMotionHeight(it) }
                         SliderSection("Cycle vertical", settings.heightPeriod, 4f..90f, "${settings.heightPeriod.toInt()} s", "Durée de la montée et descente.") { viewModel.setHeightPeriod(it) }
                         SliderSection("Fluidité", settings.motionSmooth, 0f..1f, "${(settings.motionSmooth*100).toInt()} %", "Lissage des changements de distance et hauteur.") { viewModel.setMotionSmooth(it) }
                     }
+                    if (stereoOnly) return@motion
                     Text("Elevation Lab", fontWeight = FontWeight.Bold)
                     Text("Test isolé : rotation, balance et distance neutralisées. Le test reste temporaire.", fontSize = 12.sp)
                     listOf("Trajectoire normale", "Haut", "Centre", "Bas", "Oscillation verticale").forEachIndexed { i, name ->

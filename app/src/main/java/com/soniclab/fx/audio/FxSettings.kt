@@ -36,7 +36,10 @@ data class FxSettings(
     val motionSmooth: Float = 0.65f,
 
 ) {
+    val stereoAlternation: Boolean get() = spatial8d && motionMode == MOTION_STEREO_ALTERNATE
+
     companion object {
+        const val MOTION_STEREO_ALTERNATE = 6
         const val BAND_COUNT = 10
         private const val PREFS_NAME = "soniclab_fx_settings"
         private val BAND_FREQS = floatArrayOf(

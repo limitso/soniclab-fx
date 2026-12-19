@@ -57,5 +57,12 @@ fun main(args: Array<String>) {
 
     val motion = engine.render(FloatArray(44100) { Random(it).nextFloat() * 0.2f },bank,BinauralMode.RANDOM,0.35,Random(42))
     check(motion.all { it.isFinite() })
+    val (firstLeft, firstRight) = StereoAlternation.gains(0.0, 1f)
+    val (secondLeft, secondRight) = StereoAlternation.gains(kotlin.math.PI, 1f)
+    val (midLeft, midRight) = StereoAlternation.gains(kotlin.math.PI / 2, 1f)
+    check(abs(firstLeft) < 0.001f && firstRight < -29.9f)
+    check(secondLeft == firstRight && secondRight == firstLeft)
+    check(abs(midLeft - midRight) < 0.001f)
+    check((0..100).all { StereoAlternation.gains(it * 0.1, 1f).let { (l, r) -> l <= 0f && r <= 0f } })
     println("OK : format KEMAR, inversion gauche/droite, hauteur distincte, ordre des canaux, panoramique sans mélange, positions aléatoires et transition progressive.")
 }

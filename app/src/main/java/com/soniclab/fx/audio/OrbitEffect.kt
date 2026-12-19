@@ -25,7 +25,13 @@ class OrbitEffect {
     private var distance = 0f
     private var height = 0f
     private var last = 0L
+    private var wasStereoAlternation = false
     fun update(ids: Set<Int>, s: FxSettings) {
+        val stereoOnly = s.stereoAlternation
+        if (stereoOnly != wasStereoAlternation) {
+            clear() // Remove any configured spatial filters before switching modes.
+            wasStereoAlternation = stereoOnly
+        }
         val wanted = if (s.enabled && (s.spatial8d || s.elevationTest != 0 || abs(s.balance) > 0.001f)) ids.filter { it > 0 }.toSet() else emptySet()
         (effects.keys - wanted).forEach { remove(it) }
         failures.keys.retainAll(wanted)
@@ -37,7 +43,7 @@ class OrbitEffect {
         last = now
         if (s.spatial8d) phase = (phase + dt * 2 * PI / s.spatialRotation.coerceIn(4f,60f) * if (s.orbitReverse) -1 else 1) % (2*PI)
         _angle.value = (((phase * 180 / PI) % 360 + 360) % 360).toFloat()
-        val immersion = if (s.spatial8d) s.orbitImmersion.coerceIn(0f,1f) else 0f
+        val immersion = if (s.spatial8d && !stereoOnly) s.orbitImmersion.coerceIn(0f,1f) else 0f
         if (s.spatial8d || s.elevationTest != 0) {
             distancePhase = (distancePhase + dt * 2 * PI / s.distancePeriod.coerceIn(4f,90f)) % (2*PI)
             heightPhase = (heightPhase + dt * 2 * PI / s.heightPeriod.coerceIn(4f,90f)) % (2*PI)
@@ -51,7 +57,7 @@ class OrbitEffect {
         distance += (targetD-distance)*alpha
         height += (targetH-height)*alpha
         if (!s.spatial8d || mode == 0) { distance = 0f; height = 0f }
-        val testing = s.elevationTest != 0
+        val testing = s.elevationTest != 0 && !stereoOnly
         if (testing) {
             distance = 0f
             height = when (s.elevationTest) { 1 -> 1f; 2 -> 0f; 3 -> -1f; else -> sin(heightPhase).toFloat() }
@@ -63,6 +69,7 @@ class OrbitEffect {
         val pan = if (testing) 0f else (s.balance + if (s.spatial8d) sin(phase).toFloat()*s.spatialPanDepth else 0f).coerceIn(-1f,1f)
         val left = (20 * log10(sqrt((1-pan.toDouble()).coerceIn(0.0001,1.0)))).toFloat()
         val right = (20 * log10(sqrt((1+pan.toDouble()).coerceIn(0.0001,1.0)))).toFloat()
+        val stereoGains = if (stereoOnly) StereoAlternation.gains(phase, s.spatialPanDepth) else null
         for (id in wanted) {
             if (id in failures) continue
             var step = "initialisation"
@@ -70,7 +77,14 @@ class OrbitEffect {
                 if (Build.VERSION.SDK_INT < 28) error("Android 9 minimum")
                 val fx = effects[id] ?: run {
                     step = "creation DynamicsProcessing configuration Android par defaut"
-                    DynamicsProcessing(id).also { effects[id] = it }
+                    val effect = if (stereoOnly) {
+                        val config = DynamicsProcessing.Config.Builder(
+                            DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
+                            2, false, 0, false, 0, false, 0, false
+                        ).build()
+                        DynamicsProcessing(0, id, config)
+                    } else DynamicsProcessing(id)
+                    effect.also { effects[id] = it }
                 }
                 step = "verification canaux et controle"
                 check(fx.channelCount == 2) { "Deux canaux requis" }
@@ -78,11 +92,11 @@ class OrbitEffect {
                 step = "activation"
                 if (!fx.enabled) fx.enabled = true
                 step = "gain gauche $left dB"
-                fx.setInputGainbyChannel(0, (left - 2f * rear - distanceLoss).coerceAtLeast(-30f))
+                fx.setInputGainbyChannel(0, stereoGains?.first ?: (left - 2f * rear - distanceLoss).coerceAtLeast(-30f))
                 step = "gain droit $right dB"
-                fx.setInputGainbyChannel(1, (right - 2f * rear - distanceLoss).coerceAtLeast(-30f))
+                fx.setInputGainbyChannel(1, stereoGains?.second ?: (right - 2f * rear - distanceLoss).coerceAtLeast(-30f))
                 // Keep the proven gain engine alive even if spectral processing fails.
-                if (id !in filterErrors && (testing || immersion > 0f || filterApplied[id] == true)) {
+                if (!stereoOnly && id !in filterErrors && (testing || immersion > 0f || filterApplied[id] == true)) {
                     try {
                         val requested = mutableListOf<String>()
                         for (ch in 0..1) {
@@ -124,7 +138,7 @@ class OrbitEffect {
     private fun remove(id: Int) { effects.remove(id)?.let { fx -> runCatching { fx.enabled = false }; runCatching { fx.release() } } }
     fun clear() { effects.keys.toList().forEach { remove(it) }; failures.clear(); filterErrors.clear(); filterApplied.clear(); last = 0; phase = 0.0; distancePhase = 0.0; heightPhase = 0.0; distance = 0f; height = 0f; _position.value = Triple(0f,0f,0f); _angle.value = 0f }
     fun report(): String = buildString {
-        append("8D / balance (expérimental) : ")
+        append(if (wasStereoAlternation) "Gauche / droite (gain uniquement) : " else "8D / balance (expérimental) : ")
         if (effects.isEmpty()) append("aucun moteur actif")
         effects.forEach { (id, fx) -> append(runCatching { "\nSession $id : canaux=${fx.channelCount}, actif=${fx.enabled}, contrôle=${fx.hasControl()}, G=${fx.getInputGainByChannelIndex(0)} dB, D=${fx.getInputGainByChannelIndex(1)} dB" }.getOrElse { it.toString() }) }
         append("\n3D Motion : angle=${_angle.value}, distance=$distance, elevation=$height")
