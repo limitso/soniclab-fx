@@ -55,8 +55,10 @@ internal class RandomStereoMotion(private val random: kotlin.random.Random = kot
 /** Each half-cycle holds a side, then crosses to the other over the final 120 ms. */
 internal object StereoRhythm {
     const val DEFAULT_INTERVAL = 0.75f
-    const val MIN_INTERVAL = 0.5f
+    const val MIN_INTERVAL = 0.20f
     const val MAX_INTERVAL = 2f
+    const val SLIDER_STEPS = 35 // 0.05 s increments, not counting the endpoints.
+    const val SYSTEM_TICK_MS = 25L
     private const val FADE_SECONDS = 0.12
 
     fun interval(seconds: Double) = seconds.coerceIn(MIN_INTERVAL.toDouble(), MAX_INTERVAL.toDouble())

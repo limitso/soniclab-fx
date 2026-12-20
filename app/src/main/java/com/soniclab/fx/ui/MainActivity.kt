@@ -121,7 +121,7 @@ fun FxScreen(viewModel: FxViewModel, activity: MainActivity) {
                     }, fontSize = 12.sp)
                     if (rhythmicStereo) {
                         val range = com.soniclab.fx.audio.StereoRhythm.MIN_INTERVAL..com.soniclab.fx.audio.StereoRhythm.MAX_INTERVAL
-                        SliderSection("Temps entre deux côtés", settings.rhythmInterval.coerceIn(range), range, String.format(java.util.Locale.FRANCE, "%.2f s", settings.rhythmInterval), "Durée d’un côté à l’autre, sans synchronisation au morceau.") { viewModel.setRhythmInterval(it) }
+                        SliderSection("Temps entre deux côtés", settings.rhythmInterval.coerceIn(range), range, String.format(java.util.Locale.FRANCE, "%.2f s", settings.rhythmInterval), "Durée d’un côté à l’autre, sans synchronisation au morceau.", steps = com.soniclab.fx.audio.StereoRhythm.SLIDER_STEPS) { viewModel.setRhythmInterval(it) }
                     } else if (randomStereo) {
                         SliderSection("Cadence", settings.randomCadence.coerceIn(1f,6f), 1f..6f, "${settings.randomCadence.toInt()} s", "Rapide ← → Lent : varie le temps passé à chaque position.") { viewModel.setRandomCadence(it) }
                     } else {
@@ -290,7 +290,7 @@ fun StatusCard(status: FxViewModel.Status, enabled: Boolean, viewModel: FxViewMo
 @Composable
 fun SliderSection(
     title: String, value: Float, valueRange: ClosedFloatingPointRange<Float>,
-    label: String, description: String = "", onValueChange: (Float) -> Unit
+    label: String, description: String = "", steps: Int = 0, onValueChange: (Float) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -298,7 +298,7 @@ fun SliderSection(
             Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (description.isNotEmpty()) Text(description, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Slider(value = value, onValueChange = onValueChange, valueRange = valueRange, modifier = Modifier.fillMaxWidth())
+        Slider(value = value, onValueChange = onValueChange, valueRange = valueRange, steps = steps, modifier = Modifier.fillMaxWidth())
     }
 }
 

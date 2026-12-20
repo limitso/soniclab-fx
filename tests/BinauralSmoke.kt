@@ -97,6 +97,26 @@ fun main(args: Array<String>) {
     check(dbLeft == 0f && abs(dbRight + 30f) < 0.01f)
     check(StereoRhythm.gainsDb(1.0, 0.75, 1f) == (dbRight to dbLeft))
     check(StereoRhythm.gainsDb(0.94, 0.75, 0f) == (0f to 0f))
-    check(StereoRhythm.interval(0.1) == 0.5 && StereoRhythm.interval(8.0) == 2.0)
+    val fastInterval = StereoRhythm.MIN_INTERVAL.toDouble()
+    check(StereoRhythm.interval(0.1) == fastInterval && StereoRhythm.interval(8.0) == 2.0)
+    val fastStereo = engine.rhythm(mono, mono, fastInterval, 1f)
+    fun fastAt(seconds: Double): Pair<Float, Float> {
+        val i = (seconds * 44100).toInt() * 2
+        return fastStereo[i] to fastStereo[i + 1]
+    }
+    check(fastAt(0.075) == (0.5f to 0f))
+    val (fastL, fastR) = fastAt(0.14)
+    check(abs(fastL - fastR) < 0.001f && fastL in 0.34f..0.36f)
+    check(fastAt(0.21).first < 1e-7f && fastAt(0.21).second == 0.5f)
+    check(fastAt(0.41) == (0.5f to 0f))
+    check((2 until fastStereo.size).all { abs(fastStereo[it] - fastStereo[it - 2]) < 0.0003f })
+    val androidFast = (0..8).map { tick ->
+        val elapsed = tick * StereoRhythm.SYSTEM_TICK_MS / 1000.0
+        StereoRhythm.gainsDb(elapsed / fastInterval, fastInterval, 1f)
+    }
+    check(androidFast.first() == (dbLeft to dbRight))
+    check(androidFast.last() == (dbRight to dbLeft))
+    check(androidFast.count { (l, r) -> l > -29f && r > -29f } >= 3)
+    check(androidFast.zipWithNext().all { (a, b) -> a.first >= b.first && a.second <= b.second })
     println("OK : format KEMAR, inversion gauche/droite, hauteur distincte, ordre des canaux, panoramique sans mélange, positions aléatoires et transition progressive.")
 }

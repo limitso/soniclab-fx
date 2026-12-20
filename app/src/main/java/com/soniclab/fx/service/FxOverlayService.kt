@@ -18,6 +18,7 @@ import com.soniclab.fx.R
 import com.soniclab.fx.audio.AudioSessionDetector
 import com.soniclab.fx.audio.FxSettings
 import com.soniclab.fx.audio.SpatialProcessor
+import com.soniclab.fx.audio.StereoRhythm
 import com.soniclab.fx.audio.SystemEffectManager
 import com.soniclab.fx.ui.MainActivity
 
@@ -35,7 +36,8 @@ class FxOverlayService : Service(), AudioSessionDetector.SessionListener {
         override fun run() {
             if (!detecting) return
             orbit.update(effectManager.getAttachedSessions().toSet(), currentSettings)
-            handler.postDelayed(this, 50)
+            val rhythmic = currentSettings.enabled && currentSettings.rhythmicStereo
+            handler.postDelayed(this, if (rhythmic) StereoRhythm.SYSTEM_TICK_MS else 50L)
         }
     }
     private var generation = 0

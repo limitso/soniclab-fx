@@ -51,7 +51,7 @@ fun BinauralPanel() {
         }
         if (mode == BinauralMode.RHYTHM) {
             Text("Temps entre deux côtés : " + String.format(Locale.FRANCE, "%.2f s", rhythmInterval))
-            Slider(value=rhythmInterval,onValueChange={rhythmInterval=it},valueRange=com.soniclab.fx.audio.StereoRhythm.MIN_INTERVAL..com.soniclab.fx.audio.StereoRhythm.MAX_INTERVAL,enabled=!busy)
+            Slider(value=rhythmInterval,onValueChange={rhythmInterval=it},valueRange=com.soniclab.fx.audio.StereoRhythm.MIN_INTERVAL..com.soniclab.fx.audio.StereoRhythm.MAX_INTERVAL,steps=com.soniclab.fx.audio.StereoRhythm.SLIDER_STEPS,enabled=!busy)
         }
         if (mode.stereoOnly) {
             Text("Amplitude : ${(depth * 100).toInt()} %")
