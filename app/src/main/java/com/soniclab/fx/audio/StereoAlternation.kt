@@ -51,3 +51,33 @@ internal class RandomStereoMotion(private val random: kotlin.random.Random = kot
         return db(cos(angle)) to db(sin(angle))
     }
 }
+
+/** Each half-cycle holds a side, then crosses to the other over the final 120 ms. */
+internal object StereoRhythm {
+    const val DEFAULT_INTERVAL = 0.75f
+    const val MIN_INTERVAL = 0.5f
+    const val MAX_INTERVAL = 2f
+    private const val FADE_SECONDS = 0.12
+
+    fun interval(seconds: Double) = seconds.coerceIn(MIN_INTERVAL.toDouble(), MAX_INTERVAL.toDouble())
+
+    fun angle(phase: Double, seconds: Double): Double {
+        val cycle = ((phase % 2.0) + 2.0) % 2.0
+        val fromLeft = cycle < 1.0
+        val progress = if (fromLeft) cycle else cycle - 1.0
+        val fade = FADE_SECONDS / interval(seconds)
+        val t = ((progress - (1.0 - fade)) / fade).coerceIn(0.0, 1.0)
+        val mix = t * t * (3.0 - 2.0 * t)
+        return if (fromLeft) mix * PI / 2 else (1.0 - mix) * PI / 2
+    }
+
+    fun linearGain(channelGain: Double, depth: Double) =
+        (1.0 - depth) + depth * channelGain.coerceIn(0.0, 1.0)
+
+    fun gainsDb(phase: Double, interval: Double, depth: Float): Pair<Float, Float> {
+        val angle = angle(phase, interval)
+        val amount = depth.coerceIn(0f, 1f).toDouble()
+        fun db(gain: Double) = (20 * log10(linearGain(gain, amount).coerceAtLeast(0.03162278))).toFloat()
+        return db(cos(angle)) to db(sin(angle))
+    }
+}

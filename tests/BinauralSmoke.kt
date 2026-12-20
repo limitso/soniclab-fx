@@ -81,5 +81,22 @@ fun main(args: Array<String>) {
     check(randomPan.gains(0.6, 0f) == (0f to 0f))
     randomPan.reset()
     check(randomPan.position(0.0, 2f) == 0.0)
+    val stereoRhythm = engine.rhythm(mono, mono, 0.5, 1f)
+    fun rhythmAt(seconds: Double) = stereoRhythm[(seconds * 44100).toInt() * 2] to
+        stereoRhythm[(seconds * 44100).toInt() * 2 + 1]
+    check(rhythmAt(0.0) == (0.5f to 0f) && rhythmAt(0.3) == (0.5f to 0f))
+    val (fadeLeft, fadeRight) = rhythmAt(0.44)
+    check(abs(fadeLeft - fadeRight) < 0.001f && fadeLeft in 0.34f..0.36f)
+    check(abs(rhythmAt(0.5).first) < 1e-7f && rhythmAt(0.75).second == 0.5f)
+    check(rhythmAt(1.0) == (0.5f to 0f))
+    check((2 until stereoRhythm.size).all { abs(stereoRhythm[it] - stereoRhythm[it - 2]) < 0.0003f })
+    val noCrossfeed = engine.rhythm(mono, FloatArray(mono.size), 0.5, 1f)
+    check((1 until noCrossfeed.size step 2).all { noCrossfeed[it] == 0f })
+    check(engine.rhythm(mono, mono, 0.5, 0f).all { it == 0.5f })
+    val (dbLeft, dbRight) = StereoRhythm.gainsDb(0.0, 0.75, 1f)
+    check(dbLeft == 0f && abs(dbRight + 30f) < 0.01f)
+    check(StereoRhythm.gainsDb(1.0, 0.75, 1f) == (dbRight to dbLeft))
+    check(StereoRhythm.gainsDb(0.94, 0.75, 0f) == (0f to 0f))
+    check(StereoRhythm.interval(0.1) == 0.5 && StereoRhythm.interval(8.0) == 2.0)
     println("OK : format KEMAR, inversion gauche/droite, hauteur distincte, ordre des canaux, panoramique sans mélange, positions aléatoires et transition progressive.")
 }

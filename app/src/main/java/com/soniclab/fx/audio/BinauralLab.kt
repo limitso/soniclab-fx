@@ -59,7 +59,9 @@ object BinauralLab {
     }
     fun render(context: Context, uri: Uri, mode: BinauralMode, interval: Double, depth: Float): File {
         val input = wav(context, uri)
-        val output = if (mode == BinauralMode.PAN) {
+        val output = if (mode == BinauralMode.RHYTHM) {
+            BinauralRenderer.rhythm(input.left, input.right, interval, depth)
+        } else if (mode == BinauralMode.PAN) {
             BinauralRenderer.pan(input.left, input.right, interval, depth)
         } else {
             val mono = if (input.left === input.right) input.left else

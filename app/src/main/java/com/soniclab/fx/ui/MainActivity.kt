@@ -111,13 +111,18 @@ fun FxScreen(viewModel: FxViewModel, activity: MainActivity) {
                         Switch(checked = settings.spatial8d, onCheckedChange = { viewModel.toggleOrbit() })
                     }
                     val randomStereo = settings.motionMode == FxSettings.MOTION_STEREO_RANDOM
-                    val stereoOnly = randomStereo || settings.motionMode == FxSettings.MOTION_STEREO_ALTERNATE
+                    val rhythmicStereo = settings.motionMode == FxSettings.MOTION_STEREO_RHYTHM
+                    val stereoOnly = randomStereo || rhythmicStereo || settings.motionMode == FxSettings.MOTION_STEREO_ALTERNATE
                     Text(when {
+                        rhythmicStereo -> "Le son tient sur un côté, puis passe de l’autre avec un fondu court. Pas de hauteur, de distance ni d’orbite."
                         randomStereo -> "Positions stéréo imprévisibles, avec des transitions douces et sans orbite. Pas de hauteur ni d’avant/arrière."
                         stereoOnly -> "Alterne uniquement entre l’oreille gauche et la droite, sans hauteur ni distance."
                         else -> "Rotation stéréo et indices avant/arrière expérimentaux. Pour la hauteur binaurale, utilise Fichiers audio."
                     }, fontSize = 12.sp)
-                    if (randomStereo) {
+                    if (rhythmicStereo) {
+                        val range = com.soniclab.fx.audio.StereoRhythm.MIN_INTERVAL..com.soniclab.fx.audio.StereoRhythm.MAX_INTERVAL
+                        SliderSection("Temps entre deux côtés", settings.rhythmInterval.coerceIn(range), range, String.format(java.util.Locale.FRANCE, "%.2f s", settings.rhythmInterval), "Durée d’un côté à l’autre, sans synchronisation au morceau.") { viewModel.setRhythmInterval(it) }
+                    } else if (randomStereo) {
                         SliderSection("Cadence", settings.randomCadence.coerceIn(1f,6f), 1f..6f, "${settings.randomCadence.toInt()} s", "Rapide ← → Lent : varie le temps passé à chaque position.") { viewModel.setRandomCadence(it) }
                     } else {
                         SliderSection("Durée du cycle", settings.spatialRotation.coerceIn(4f,60f), 4f..60f, "${settings.spatialRotation.toInt()} s", "Rapide ← → Lent : durée d’un aller-retour complet.") { viewModel.updateSpatialRotation(it) }
@@ -125,7 +130,7 @@ fun FxScreen(viewModel: FxViewModel, activity: MainActivity) {
                     SliderSection("Amplitude", settings.spatialPanDepth.coerceIn(0f,1f), 0f..1f, "${(settings.spatialPanDepth*100).toInt()} %", "Discret ← → Prononcé : écart de volume entre les oreilles.") { viewModel.updateSpatialPanDepth(it) }
                     if (!stereoOnly) SliderSection("Immersion", settings.orbitImmersion, 0f..1f, "${(settings.orbitImmersion*100).toInt()} %", "0 % : balance seule. 100 % : aigus atténués derrière et dans l’oreille éloignée, profondeur renforcée.") { viewModel.updateOrbitImmersion(it) }
                     Text("Trajectoire", fontWeight = FontWeight.Bold)
-                    listOf("8D Classic", "Spirale", "Vague", "Immersion libre", "Variations douces", "Personnalisé", "Gauche / droite (pur)", "Aléatoire fluide (stéréo)").forEachIndexed { index, name ->
+                    listOf("8D Classic", "Spirale", "Vague", "Immersion libre", "Variations douces", "Personnalisé", "Gauche / droite (pur)", "Aléatoire fluide (stéréo)", "Gauche / droite rythmé").forEachIndexed { index, name ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(selected = settings.motionMode == index, onClick = { viewModel.setMotionMode(index) })
                             Text(name)

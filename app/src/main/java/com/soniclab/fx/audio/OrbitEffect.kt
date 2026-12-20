@@ -27,6 +27,8 @@ class OrbitEffect {
     private var last = 0L
     private var wasGainOnly = false
     private var wasRandom = false
+    private var wasRhythmic = false
+    private var rhythmPhase = 0.0
     private val randomMotion = RandomStereoMotion()
     fun update(ids: Set<Int>, s: FxSettings) {
         val stereoOnly = s.stereoGainOnly
@@ -34,16 +36,18 @@ class OrbitEffect {
         if (s.randomStereo != wasRandom) randomMotion.reset()
         wasGainOnly = stereoOnly
         wasRandom = s.randomStereo
+        if (s.rhythmicStereo != wasRhythmic) rhythmPhase = 0.0
+        wasRhythmic = s.rhythmicStereo
         val wanted = if (s.enabled && (s.spatial8d || s.elevationTest != 0 || abs(s.balance) > 0.001f)) ids.filter { it > 0 }.toSet() else emptySet()
         (effects.keys - wanted).forEach { remove(it) }
         failures.keys.retainAll(wanted)
         filterErrors.keys.retainAll(wanted)
         filterApplied.keys.retainAll(wanted)
-        if (wanted.isEmpty()) { randomMotion.reset(); last = 0; phase = 0.0; distancePhase = 0.0; heightPhase = 0.0; distance = 0f; height = 0f; _position.value = Triple(0f,0f,0f); _angle.value = 0f; return }
+        if (wanted.isEmpty()) { randomMotion.reset(); rhythmPhase = 0.0; last = 0; phase = 0.0; distancePhase = 0.0; heightPhase = 0.0; distance = 0f; height = 0f; _position.value = Triple(0f,0f,0f); _angle.value = 0f; return }
         val now = SystemClock.elapsedRealtime()
         val dt = if (last == 0L) 0.0 else (now-last).coerceIn(0L, 200L)/1000.0
         last = now
-        if (s.spatial8d && !s.randomStereo) phase = (phase + dt * 2 * PI / s.spatialRotation.coerceIn(4f,60f) * if (s.orbitReverse) -1 else 1) % (2*PI)
+        if (s.spatial8d && !s.randomStereo && !s.rhythmicStereo) phase = (phase + dt * 2 * PI / s.spatialRotation.coerceIn(4f,60f) * if (s.orbitReverse) -1 else 1) % (2*PI)
         _angle.value = (((phase * 180 / PI) % 360 + 360) % 360).toFloat()
         val immersion = if (s.spatial8d && !stereoOnly) s.orbitImmersion.coerceIn(0f,1f) else 0f
         if (s.spatial8d || s.elevationTest != 0) {
@@ -71,7 +75,10 @@ class OrbitEffect {
         val pan = if (testing) 0f else (s.balance + if (s.spatial8d) sin(phase).toFloat()*s.spatialPanDepth else 0f).coerceIn(-1f,1f)
         val left = (20 * log10(sqrt((1-pan.toDouble()).coerceIn(0.0001,1.0)))).toFloat()
         val right = (20 * log10(sqrt((1+pan.toDouble()).coerceIn(0.0001,1.0)))).toFloat()
+        val interval = StereoRhythm.interval(s.rhythmInterval.toDouble())
+        if (s.rhythmicStereo) rhythmPhase = (rhythmPhase + dt / interval) % 2.0
         val stereoGains = when {
+            s.rhythmicStereo -> StereoRhythm.gainsDb(rhythmPhase, interval, s.spatialPanDepth)
             s.randomStereo -> randomMotion.gains(randomMotion.position(dt, s.randomCadence), s.spatialPanDepth)
             s.stereoAlternation -> StereoAlternation.gains(phase, s.spatialPanDepth)
             else -> null
@@ -144,9 +151,10 @@ class OrbitEffect {
         }
     }
     private fun remove(id: Int) { effects.remove(id)?.let { fx -> runCatching { fx.enabled = false }; runCatching { fx.release() } } }
-    fun clear() { randomMotion.reset(); effects.keys.toList().forEach { remove(it) }; failures.clear(); filterErrors.clear(); filterApplied.clear(); requestedBands.clear(); last = 0; phase = 0.0; distancePhase = 0.0; heightPhase = 0.0; distance = 0f; height = 0f; _position.value = Triple(0f,0f,0f); _angle.value = 0f }
+    fun clear() { randomMotion.reset(); rhythmPhase = 0.0; effects.keys.toList().forEach { remove(it) }; failures.clear(); filterErrors.clear(); filterApplied.clear(); requestedBands.clear(); last = 0; phase = 0.0; distancePhase = 0.0; heightPhase = 0.0; distance = 0f; height = 0f; _position.value = Triple(0f,0f,0f); _angle.value = 0f }
     fun report(): String = buildString {
         append(when {
+            wasRhythmic -> "Gauche / droite rythmé (gain uniquement) : "
             wasRandom -> "Aléatoire stéréo (gain uniquement) : "
             wasGainOnly -> "Gauche / droite (gain uniquement) : "
             else -> "8D / balance (expérimental) : "

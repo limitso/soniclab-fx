@@ -8,7 +8,9 @@ import kotlin.random.Random
 enum class BinauralMode(val label: String) {
     HIGH("Fixe : +45°"), LEVEL("Fixe : 0°"), LOW("Fixe : −30°"),
     VERTICAL("Balayage vertical"), ORBIT("Orbite horizontale"), SPACE("Trajectoire 3D"),
-    RANDOM("Aléatoire 3D"), PAN("Gauche / droite")
+    RANDOM("Aléatoire 3D"), PAN("Gauche / droite"), RHYTHM("Gauche / droite rythmé");
+
+    internal val stereoOnly: Boolean get() = this == PAN || this == RHYTHM
 }
 
 internal object BinauralRenderer {
@@ -118,11 +120,25 @@ internal object BinauralRenderer {
         return output
     }
 
+    internal fun rhythm(left: FloatArray, right: FloatArray, seconds: Double, depth: Float): FloatArray {
+        require(left.size == right.size)
+        val interval = StereoRhythm.interval(seconds)
+        val amount = depth.coerceIn(0f, 1f).toDouble()
+        val output = FloatArray(left.size * 2)
+        for (i in left.indices) {
+            if (i % 4096 == 0 && Thread.currentThread().isInterrupted) throw InterruptedException()
+            val angle = StereoRhythm.angle(i / (RATE * interval), interval)
+            output[i * 2] = left[i] * StereoRhythm.linearGain(cos(angle), amount).toFloat()
+            output[i * 2 + 1] = right[i] * StereoRhythm.linearGain(sin(angle), amount).toFloat()
+        }
+        return output
+    }
+
     internal fun render(
         mono: FloatArray, bank: List<Measurement>, mode: BinauralMode,
         interval: Double, random: Random = Random.Default, progress: (Int) -> Unit = {}
     ): FloatArray {
-        require(mode != BinauralMode.PAN)
+        require(!mode.stereoOnly)
         val jumps = if (mode == BinauralMode.RANDOM) Jumps(random) else null
         var nextJump = jumps?.delayFrames(interval) ?: Int.MAX_VALUE
         fun continuous(t: Double): Direction = when (mode) {

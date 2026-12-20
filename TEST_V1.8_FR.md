@@ -12,6 +12,19 @@ La version **1.8.4 alpha** réunit deux usages dans le même APK :
 - **Fichiers audio → Binaural Lab** : le rendu avec de la hauteur (et
   l’aléatoire 3D) se fait sur un fichier WAV PCM 16 bits, pas sur Spotify.
 
+### 1.8.5 : Gauche / droite rythmé
+
+Choisis **Gauche / droite rythmé** dans **Fichiers audio** ou dans
+**Effets système → Mouvement stéréo**. À 0,75 s par défaut, le son reste de
+chaque côté, puis rejoint l’autre avec un fondu de 120 ms. Le temps d’une
+oreille à l’autre est réglable de 0,5 à 2 s. Ce n’est pas une détection des
+temps du morceau. À 100 %, l’effet est maximal ; à 0 % le mode n’atténue
+aucun des deux canaux. Le mode de balayage continu reste inchangé.
+Pour une comparaison locale nette, essaie un WAV mono. Avec Spotify, lance
+la lecture puis active SonicLab et **Mouvement automatique**. Sur Android,
+le résultat dépend du contrôle de la session stéréo et reste à écouter sur
+le téléphone.
+
 ### Tester le binaural
 
 1. Avec tes Sony, mets Spotify en pause et désactive les autres effets.

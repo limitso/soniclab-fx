@@ -35,16 +35,19 @@ data class FxSettings(
     val elevationStrength: Float = 0.75f,
     val motionSmooth: Float = 0.65f,
     val randomCadence: Float = 2f,
+    val rhythmInterval: Float = StereoRhythm.DEFAULT_INTERVAL,
 
 ) {
     val stereoAlternation: Boolean get() = spatial8d && motionMode == MOTION_STEREO_ALTERNATE
 
     val randomStereo: Boolean get() = spatial8d && motionMode == MOTION_STEREO_RANDOM
-    val stereoGainOnly: Boolean get() = stereoAlternation || randomStereo
+    val rhythmicStereo: Boolean get() = spatial8d && motionMode == MOTION_STEREO_RHYTHM
+    val stereoGainOnly: Boolean get() = stereoAlternation || randomStereo || rhythmicStereo
 
     companion object {
         const val MOTION_STEREO_ALTERNATE = 6
         const val MOTION_STEREO_RANDOM = 7
+        const val MOTION_STEREO_RHYTHM = 8
         const val BAND_COUNT = 10
         private const val PREFS_NAME = "soniclab_fx_settings"
         private val BAND_FREQS = floatArrayOf(
@@ -85,6 +88,7 @@ data class FxSettings(
                 elevationStrength = p.getFloat("elevationStrength", 0.75f),
                 motionSmooth = p.getFloat("motionSmooth", 0.65f),
                 randomCadence = p.getFloat("randomCadence", 2f),
+                rhythmInterval = p.getFloat("rhythmInterval", StereoRhythm.DEFAULT_INTERVAL),
 
             )
         }
@@ -123,6 +127,7 @@ data class FxSettings(
             putFloat("elevationStrength", elevationStrength)
             putFloat("motionSmooth", motionSmooth)
             putFloat("randomCadence", randomCadence)
+            putFloat("rhythmInterval", rhythmInterval)
 
             apply()
         }

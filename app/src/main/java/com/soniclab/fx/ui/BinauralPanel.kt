@@ -26,6 +26,7 @@ fun BinauralPanel() {
     var uri by remember { mutableStateOf<Uri?>(null) }
     var mode by remember { mutableStateOf(BinauralMode.HIGH) }
     var interval by remember { mutableStateOf(1.4f) }
+    var rhythmInterval by remember { mutableStateOf(com.soniclab.fx.audio.StereoRhythm.DEFAULT_INTERVAL) }
     var depth by remember { mutableStateOf(1f) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Choisis un WAV PCM 16 bits") }
@@ -48,12 +49,16 @@ fun BinauralPanel() {
             Text(String.format(Locale.FRANCE, "%.1f s", interval))
             Slider(value=interval,onValueChange={interval=it},valueRange=0.5f..4f,enabled=!busy)
         }
-        if (mode == BinauralMode.PAN) {
+        if (mode == BinauralMode.RHYTHM) {
+            Text("Temps entre deux côtés : " + String.format(Locale.FRANCE, "%.2f s", rhythmInterval))
+            Slider(value=rhythmInterval,onValueChange={rhythmInterval=it},valueRange=com.soniclab.fx.audio.StereoRhythm.MIN_INTERVAL..com.soniclab.fx.audio.StereoRhythm.MAX_INTERVAL,enabled=!busy)
+        }
+        if (mode.stereoOnly) {
             Text("Amplitude : ${(depth * 100).toInt()} %")
             Slider(value=depth,onValueChange={depth=it},enabled=!busy)
         }
         Button(enabled=uri!=null&&!busy,onClick={
-            val source=uri ?: return@Button; val selected=mode; val timing=interval.toDouble(); val spread=depth
+            val source=uri ?: return@Button; val selected=mode; val timing=(if (mode == BinauralMode.RHYTHM) rhythmInterval else interval).toDouble(); val spread=depth
             player?.release();player=null;output?.delete();output=null;busy=true;status="Calcul en cours…"
             scope.launch { try { output=withContext(Dispatchers.Default){BinauralLab.render(context,source,selected,timing,spread)};status="Rendu prêt" } catch(e:CancellationException){throw e} catch(e:Exception){status="Erreur : ${e.message}"} finally {busy=false} }
         }){Text("Calculer le rendu")}
