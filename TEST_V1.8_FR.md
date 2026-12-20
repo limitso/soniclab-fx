@@ -12,13 +12,14 @@ La version **1.8.4 alpha** réunit deux usages dans le même APK :
 - **Fichiers audio → Binaural Lab** : le rendu avec de la hauteur (et
   l’aléatoire 3D) se fait sur un fichier WAV PCM 16 bits, pas sur Spotify.
 
-### 1.8.6 : Gauche / droite rythmé, cadence rapide
+### 1.8.7 : Gauche / droite rythmé, cadence très rapide
 
 Choisis **Gauche / droite rythmé** dans **Fichiers audio** ou dans
 **Effets système → Mouvement stéréo**. À 0,75 s par défaut, le son reste de
-chaque côté, puis rejoint l’autre avec un fondu de 120 ms. Le temps d’une
-oreille à l’autre est réglable de 0,20 à 2,00 s, par pas de 0,05 s.
-Essaie 0,25 s pour commencer (deux allers-retours par seconde).
+chaque côté, puis rejoint l’autre avec un fondu de 120 ms.
+L’intervalle va de 0,08 à 2,00 s, avec des pas de 0,01 s jusqu’à 0,20 s
+puis de 0,05 s. Sous 0,20 s le fondu se raccourcit pour laisser le temps
+d’entendre chaque côté. Essaie 0,12 s, puis 0,08 s pour comparer.
 Ce n’est pas une détection des
 temps du morceau. À 100 %, l’effet est maximal ; à 0 % le mode n’atténue
 aucun des deux canaux. Le mode de balayage continu reste inchangé.

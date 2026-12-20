@@ -98,20 +98,26 @@ fun main(args: Array<String>) {
     check(StereoRhythm.gainsDb(1.0, 0.75, 1f) == (dbRight to dbLeft))
     check(StereoRhythm.gainsDb(0.94, 0.75, 0f) == (0f to 0f))
     val fastInterval = StereoRhythm.MIN_INTERVAL.toDouble()
-    check(StereoRhythm.interval(0.1) == fastInterval && StereoRhythm.interval(8.0) == 2.0)
+    check(StereoRhythm.interval(0.01) == fastInterval && StereoRhythm.interval(8.0) == 2.0)
+    check(StereoRhythm.sliderInterval(0f) == 0.08f && StereoRhythm.sliderInterval(1f) == 2f)
+    val settings = (8..20).map { it / 100f } + (5..40).map { it / 20f }
+    check(settings.all { StereoRhythm.sliderInterval(StereoRhythm.sliderPosition(it)) == it })
+    val drive = (0..1000).map { StereoRhythm.sliderInterval(it / 1000f) }
+    check(drive.zipWithNext().all { (a, b) -> a <= b })
+    check(StereoRhythm.systemTickMs(0.08f) == 12L && StereoRhythm.systemTickMs(0.20f) == 25L)
     val fastStereo = engine.rhythm(mono, mono, fastInterval, 1f)
     fun fastAt(seconds: Double): Pair<Float, Float> {
         val i = (seconds * 44100).toInt() * 2
         return fastStereo[i] to fastStereo[i + 1]
     }
-    check(fastAt(0.075) == (0.5f to 0f))
-    val (fastL, fastR) = fastAt(0.14)
-    check(abs(fastL - fastR) < 0.001f && fastL in 0.34f..0.36f)
-    check(fastAt(0.21).first < 1e-7f && fastAt(0.21).second == 0.5f)
-    check(fastAt(0.41) == (0.5f to 0f))
-    check((2 until fastStereo.size).all { abs(fastStereo[it] - fastStereo[it - 2]) < 0.0003f })
-    val androidFast = (0..8).map { tick ->
-        val elapsed = tick * StereoRhythm.SYSTEM_TICK_MS / 1000.0
+    check(fastAt(0.03) == (0.5f to 0f))
+    val (fastL, fastR) = fastAt(0.056)
+    check(abs(fastL - fastR) < 0.002f && fastL in 0.34f..0.36f)
+    check(fastAt(0.09).first < 1e-7f && fastAt(0.09).second == 0.5f)
+    check(fastAt(0.17) == (0.5f to 0f))
+    check((2 until fastStereo.size).all { abs(fastStereo[it] - fastStereo[it - 2]) < 0.0006f })
+    val androidFast = (0..7).map { tick ->
+        val elapsed = tick * StereoRhythm.systemTickMs(fastInterval.toFloat()) / 1000.0
         StereoRhythm.gainsDb(elapsed / fastInterval, fastInterval, 1f)
     }
     check(androidFast.first() == (dbLeft to dbRight))

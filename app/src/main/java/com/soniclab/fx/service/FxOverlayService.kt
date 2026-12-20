@@ -37,7 +37,7 @@ class FxOverlayService : Service(), AudioSessionDetector.SessionListener {
             if (!detecting) return
             orbit.update(effectManager.getAttachedSessions().toSet(), currentSettings)
             val rhythmic = currentSettings.enabled && currentSettings.rhythmicStereo
-            handler.postDelayed(this, if (rhythmic) StereoRhythm.SYSTEM_TICK_MS else 50L)
+            handler.postDelayed(this, if (rhythmic) StereoRhythm.systemTickMs(currentSettings.rhythmInterval) else 50L)
         }
     }
     private var generation = 0
